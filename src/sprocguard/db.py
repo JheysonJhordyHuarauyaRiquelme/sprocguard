@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import decimal
+import ipaddress
 import os
 import uuid
 from collections.abc import Iterable
@@ -39,6 +40,44 @@ class Database(Protocol):
     def close(self) -> None: ...
 
 
+def _format_timedelta_iso(td: _dt.timedelta) -> str:
+    """Format a timedelta into an ISO 8601 duration string (e.g. 'P1DT2H')."""
+    total_seconds = td.total_seconds()
+    if total_seconds == 0:
+        return "PT0S"
+
+    sign = "-" if total_seconds < 0 else ""
+    td_abs = abs(td)
+    days = td_abs.days
+    seconds = td_abs.seconds
+    microseconds = td_abs.microseconds
+
+    hours = seconds // 3600
+    minutes = (seconds % 3600) // 60
+    secs = seconds % 60
+
+    parts: list[str] = ["P"]
+    if days:
+        parts.append(f"{days}D")
+
+    time_parts: list[str] = []
+    if hours:
+        time_parts.append(f"{hours}H")
+    if minutes:
+        time_parts.append(f"{minutes}M")
+    if secs or microseconds:
+        if microseconds:
+            s_str = f"{secs}.{microseconds:06d}".rstrip("0")
+            time_parts.append(f"{s_str}S")
+        else:
+            time_parts.append(f"{secs}S")
+
+    if time_parts:
+        parts.append("T" + "".join(time_parts))
+
+    return sign + "".join(parts)
+
+
 def normalize_value(value: Any) -> Any:
     """Convert a driver value into a JSON-friendly, comparable value."""
     if value is None or (isinstance(value, (str, int, float)) and not isinstance(value, bool)):
@@ -51,10 +90,34 @@ def normalize_value(value: Any) -> Any:
         return value.isoformat()
     if isinstance(value, (_dt.date, _dt.time)):
         return value.isoformat()
+    if isinstance(value, _dt.timedelta):
+        return _format_timedelta_iso(value)
     if isinstance(value, (bytes, bytearray, memoryview)):
         return "0x" + bytes(value).hex().upper()
     if isinstance(value, uuid.UUID):
         return str(value).upper()
+    if isinstance(
+        value,
+        (
+            ipaddress.IPv4Address,
+            ipaddress.IPv6Address,
+            ipaddress.IPv4Network,
+            ipaddress.IPv6Network,
+            ipaddress.IPv4Interface,
+            ipaddress.IPv6Interface,
+        ),
+    ):
+        return str(value)
+    if isinstance(value, (list, tuple)):
+        return [normalize_value(item) for item in value]
+    if isinstance(value, dict):
+        return {str(k): normalize_value(v) for k, v in value.items()}
+    if hasattr(value, "lower") and hasattr(value, "upper") and hasattr(value, "bounds"):
+        return {
+            "lower": normalize_value(value.lower),
+            "upper": normalize_value(value.upper),
+            "bounds": value.bounds,
+        }
     return str(value)
 
 

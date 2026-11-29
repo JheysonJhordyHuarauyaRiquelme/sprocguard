@@ -6,6 +6,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Support for PostgreSQL types in `db.normalize_value()` (`timedelta`, `list`, `dict`, `ipaddress`, and `Range`) (#27).
+
 ## [0.3.1] - 2026-11-29
 
 ### Added

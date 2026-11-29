@@ -1,4 +1,5 @@
 import datetime as dt
+import ipaddress
 import uuid
 from decimal import Decimal
 
@@ -61,3 +62,67 @@ def test_uuid_becomes_upper_case_string():
 
 def test_other_objects_use_str():
     assert normalize_value(_Custom()) == "custom-value"
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (dt.timedelta(days=1, hours=2), "P1DT2H"),
+        (dt.timedelta(days=3), "P3D"),
+        (dt.timedelta(hours=5, minutes=30), "PT5H30M"),
+        (dt.timedelta(seconds=45), "PT45S"),
+        (dt.timedelta(microseconds=500000), "PT0.5S"),
+        (dt.timedelta(0), "PT0S"),
+        (dt.timedelta(days=-1, hours=-2), "-P1DT2H"),
+    ],
+)
+def test_timedelta_uses_iso_duration(value, expected):
+    assert normalize_value(value) == expected
+
+
+def test_list_and_array_normalized_recursively():
+    val = [Decimal("10.5"), True, dt.date(2026, 1, 1), [Decimal("2.0")]]
+    expected = ["10.5", 1, "2026-01-01", ["2.0"]]
+    assert normalize_value(val) == expected
+
+
+def test_dict_json_normalized_recursively():
+    val = {
+        "price": Decimal("19.99"),
+        "active": True,
+        "tags": [Decimal("1"), "sale"],
+        "nested": {"created": dt.date(2026, 5, 20)},
+    }
+    expected = {
+        "price": "19.99",
+        "active": 1,
+        "tags": ["1", "sale"],
+        "nested": {"created": "2026-05-20"},
+    }
+    assert normalize_value(val) == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (ipaddress.IPv4Address("192.168.1.1"), "192.168.1.1"),
+        (ipaddress.IPv6Address("2001:db8::1"), "2001:db8::1"),
+        (ipaddress.IPv4Network("10.0.0.0/24"), "10.0.0.0/24"),
+        (ipaddress.IPv6Network("2001:db8::/32"), "2001:db8::/32"),
+    ],
+)
+def test_ipaddress_becomes_string(value, expected):
+    assert normalize_value(value) == expected
+
+
+class _FakeRange:
+    def __init__(self, lower, upper, bounds="[)"):
+        self.lower = lower
+        self.upper = upper
+        self.bounds = bounds
+
+
+def test_range_normalized_to_dict():
+    r = _FakeRange(Decimal("10.5"), Decimal("20.0"), "[)")
+    expected = {"lower": "10.5", "upper": "20.0", "bounds": "[)"}
+    assert normalize_value(r) == expected
