@@ -9,6 +9,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Added
 - Unit tests for `db.normalize_value()` (#6, thanks @O1sumitkumar).
 - Copyable base-branch comparison workflow in `examples/workflows/sprocguard.yml`, linked from the README (#18, thanks @CyberKun).
+- The Spanish README links the copyable workflow too.
 
 ## [0.3.0] - 2026-11-14
 
