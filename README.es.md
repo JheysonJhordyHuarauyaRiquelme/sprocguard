@@ -92,6 +92,9 @@ en tu máquina: la action construye la base con los scripts de la rama base, cap
 baselines con tus archivos de casos, la vuelve a construir con los scripts del pull request y
 verifica.
 
+Copia [el workflow completo](examples/workflows/sprocguard.yml) en la carpeta
+`.github/workflows/` de tu repositorio y ajusta las rutas de los scripts y de los casos.
+
 ```yaml
 - uses: actions/checkout@v7
 - uses: JheysonJhordyHuarauyaRiquelme/sprocguard@v0.3.0
