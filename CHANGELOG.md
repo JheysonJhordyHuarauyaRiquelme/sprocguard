@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-29
+
 ### Added
 - Unit tests for `db.normalize_value()` (#6, thanks @O1sumitkumar).
 - Copyable base-branch comparison workflow in `examples/workflows/sprocguard.yml`, linked from the README (#18, thanks @CyberKun).
@@ -68,7 +70,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - MCP server with six tools, an Agent Skill and a Claude Code plugin.
 - Every run happens inside a transaction that is always rolled back.
 
-[Unreleased]: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/compare/v0.1.0...v0.1.1
