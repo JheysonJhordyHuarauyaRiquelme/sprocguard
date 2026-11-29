@@ -6,6 +6,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `analysis.strip_comments_and_strings_pg()` for PostgreSQL comments, escape strings, double-quoted identifiers, and dollar-quoted bodies/literals (#28).
+
 ## [0.3.1] - 2026-11-29
 
 ### Added

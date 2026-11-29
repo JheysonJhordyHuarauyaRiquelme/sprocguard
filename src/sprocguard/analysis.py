@@ -82,6 +82,122 @@ def strip_comments_and_strings(sql: str) -> str:
     return "".join(out)
 
 
+_PG_DOLLAR_TAG_RE = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$")
+
+
+def _pg_precedes_body(out: list[str]) -> bool:
+    """Return True when the output so far ends with a keyword introducing a PG body."""
+    tail = "".join(out).rstrip()
+    if not tail:
+        return False
+    m = re.search(r"([A-Za-z_][A-Za-z0-9_]*)\Z", tail)
+    if not m:
+        return False
+    word = m.group(1).upper()
+    if word in ("AS", "DO"):
+        return True
+    # Handle `DO LANGUAGE plpgsql $$ ... $$`
+    before = tail[: m.start()].rstrip()
+    m_prev = re.search(r"([A-Za-z_][A-Za-z0-9_]*)\Z", before)
+    return bool(m_prev and m_prev.group(1).upper() == "LANGUAGE")
+
+
+def _is_pg_escape_string(sql: str, i: int) -> bool:
+    """Return True if ``sql[i]`` starts a PostgreSQL ``E'...'`` / ``e'...'`` literal."""
+    if i + 1 >= len(sql) or sql[i] not in ("E", "e") or sql[i + 1] != "'":
+        return False
+    return i == 0 or not (sql[i - 1].isalnum() or sql[i - 1] in ("_", "$"))
+
+
+def strip_comments_and_strings_pg(sql: str) -> str:
+    """Remove comments and blank out PostgreSQL string literals for risk analysis.
+
+    Handles ``--`` and nested ``/* */`` comments, standard ``'...'`` and escape
+    ``E'...'`` strings, double-quoted identifiers (kept intact), and dollar-quoted
+    strings (``$$...$$``, ``$tag$...$tag$``). An outer dollar-quoted function or
+    ``DO`` body is entered so its SQL stays visible while comments and inner
+    dollar-quoted literals inside it are stripped.
+    """
+    out: list[str] = []
+    i, n = 0, len(sql)
+    body_tag: str | None = None
+    while i < n:
+        ch = sql[i]
+        nxt = sql[i + 1] if i + 1 < n else ""
+        if ch == "-" and nxt == "-":
+            end = sql.find("\n", i)
+            i = n if end == -1 else end
+            out.append(" ")
+        elif ch == "/" and nxt == "*":
+            depth, i = 1, i + 2
+            while i < n and depth:
+                if sql.startswith("/*", i):
+                    depth, i = depth + 1, i + 2
+                elif sql.startswith("*/", i):
+                    depth, i = depth - 1, i + 2
+                else:
+                    i += 1
+            out.append(" ")
+        elif ch == '"':
+            # Double-quoted identifiers are names, not strings; keep them intact.
+            start = i
+            i += 1
+            while i < n:
+                if sql[i] == '"' and i + 1 < n and sql[i + 1] == '"':
+                    i += 2
+                elif sql[i] == '"':
+                    i += 1
+                    break
+                else:
+                    i += 1
+            out.append(sql[start:i])
+        elif _is_pg_escape_string(sql, i):
+            i += 2
+            while i < n:
+                if sql[i] == "\\" or (sql[i] == "'" and i + 1 < n and sql[i + 1] == "'"):
+                    i += 2
+                elif sql[i] == "'":
+                    i += 1
+                    break
+                else:
+                    i += 1
+            out.append("''")
+        elif ch == "'":
+            i += 1
+            while i < n:
+                if sql[i] == "'" and i + 1 < n and sql[i + 1] == "'":
+                    i += 2
+                elif sql[i] == "'":
+                    i += 1
+                    break
+                else:
+                    i += 1
+            out.append("''")
+        elif ch == "$":
+            m = _PG_DOLLAR_TAG_RE.match(sql, i)
+            if m:
+                tag = m.group(0)
+                if body_tag is not None and tag == body_tag:
+                    body_tag = None
+                    i += len(tag)
+                    out.append(" ")
+                elif body_tag is None and _pg_precedes_body(out):
+                    body_tag = tag
+                    i += len(tag)
+                    out.append(" ")
+                else:
+                    end = sql.find(tag, i + len(tag))
+                    i = n if end == -1 else end + len(tag)
+                    out.append("''")
+            else:
+                out.append(ch)
+                i += 1
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
 @dataclass
 class Risk:
     code: str
