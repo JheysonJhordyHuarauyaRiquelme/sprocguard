@@ -6,6 +6,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- PostgreSQL port of the demo database in `examples/postgres/demo.sql` (#26).
+
 ## [0.3.1] - 2026-11-29
 
 ### Added
