@@ -94,7 +94,7 @@ verifica.
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: JheysonJhordyHuarauyaRiquelme/sprocguard@v0.3.0
+- uses: JheysonJhordyHuarauyaRiquelme/sprocguard@v0.3.1
   with:
     mode: base-branch
     cases: db/cases

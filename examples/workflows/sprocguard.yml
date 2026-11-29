@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: JheysonJhordyHuarauyaRiquelme/sprocguard@v0.3.0
+      - uses: JheysonJhordyHuarauyaRiquelme/sprocguard@v0.3.1
         with:
           # Capture baselines from the PR base branch, then verify the PR changes.
           mode: base-branch
