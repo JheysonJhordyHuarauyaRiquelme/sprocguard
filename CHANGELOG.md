@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Engine-specific SQL for the protective transaction, the server clock, the current database
+  and table snapshots moved to a new `backends` package (`SqlServerBackend`), the first step
+  towards PostgreSQL support (#25). SQL Server behavior is unchanged.
+- If opening the protective transaction fails halfway, the rollback still runs.
+
 ## [0.3.1] - 2026-11-29
 
 ### Added
