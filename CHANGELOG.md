@@ -6,6 +6,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Clearer message when a procedure is blocked because of table-valued parameters, with a test for that path (#24).
+
 ## [0.3.1] - 2026-11-29
 
 ### Added
