@@ -55,7 +55,46 @@ def normalize_value(value: Any) -> Any:
         return "0x" + bytes(value).hex().upper()
     if isinstance(value, uuid.UUID):
         return str(value).upper()
+    if isinstance(value, _dt.timedelta):
+        return _iso_duration(value)
+    if isinstance(value, list):
+        return [normalize_value(item) for item in value]
+    if isinstance(value, dict):
+        return {key: normalize_value(item) for key, item in value.items()}
+    if all(
+        hasattr(value, name) for name in ("lower", "upper", "lower_inc", "upper_inc", "isempty")
+    ):
+        bounds = (
+            ""
+            if value.isempty
+            else (("[" if value.lower_inc else "(") + ("]" if value.upper_inc else ")"))
+        )
+        return {
+            "lower": normalize_value(value.lower),
+            "upper": normalize_value(value.upper),
+            "bounds": bounds,
+        }
     return str(value)
+
+
+def _iso_duration(value: _dt.timedelta) -> str:
+    """Keep interval precision without rounding through total_seconds()."""
+    micros = (value.days * 86400 + value.seconds) * 1_000_000 + value.microseconds
+    sign = "-" if micros < 0 else ""
+    seconds, fraction = divmod(abs(micros), 1_000_000)
+    days, seconds = divmod(seconds, 86400)
+    hours, seconds = divmod(seconds, 3600)
+    minutes, seconds = divmod(seconds, 60)
+    date_part = f"{days}D" if days else ""
+    time_part = (f"{hours}H" if hours else "") + (f"{minutes}M" if minutes else "")
+    if seconds or fraction:
+        decimal_seconds = str(seconds)
+        if fraction:
+            decimal_seconds += "." + f"{fraction:06d}".rstrip("0")
+        time_part += decimal_seconds + "S"
+    if not date_part and not time_part:
+        time_part = "0S"
+    return sign + "P" + date_part + ("T" + time_part if time_part else "")
 
 
 class DriverDatabase:

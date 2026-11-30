@@ -1,4 +1,6 @@
 import datetime as dt
+import ipaddress
+import json
 import uuid
 from decimal import Decimal
 
@@ -61,3 +63,71 @@ def test_uuid_becomes_upper_case_string():
 
 def test_other_objects_use_str():
     assert normalize_value(_Custom()) == "custom-value"
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (dt.timedelta(days=1, hours=2), "P1DT2H"),
+        (dt.timedelta(), "PT0S"),
+        (dt.timedelta(microseconds=1), "PT0.000001S"),
+        (dt.timedelta(seconds=61, microseconds=123000), "PT1M1.123S"),
+        (dt.timedelta(seconds=-1), "-PT1S"),
+        (dt.timedelta(days=-2, hours=-3), "-P2DT3H"),
+        (dt.timedelta.max, "P999999999DT23H59M59.999999S"),
+    ],
+)
+def test_intervals_are_exact_iso_durations(value, expected):
+    assert normalize_value(value) == expected
+
+
+def test_nested_arrays_and_json_values_are_normalized_without_mutation():
+    value = {"rows": [[Decimal("1.200"), dt.date(2026, 11, 30)], None], "enabled": True}
+    result = normalize_value(value)
+    assert result == {"rows": [["1.200", "2026-11-30"], None], "enabled": 1}
+    assert value["rows"][0][0] == Decimal("1.200")
+    assert value["enabled"] is True
+    assert json.loads(json.dumps(result)) == result
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        ipaddress.ip_address("192.0.2.1"),
+        ipaddress.ip_address("2001:db8::1"),
+        ipaddress.ip_network("192.0.2.0/24"),
+        ipaddress.ip_network("2001:db8::/32"),
+    ],
+)
+def test_network_values_are_strings(value):
+    assert normalize_value(value) == str(value)
+
+
+class _Range:
+    """psycopg Range's public bound properties, without importing a driver."""
+
+    def __init__(self, lower=None, upper=None, bounds="[)", empty=False):
+        self.lower = lower
+        self.upper = upper
+        self.isempty = empty
+        self.lower_inc = not empty and lower is not None and bounds[0] == "["
+        self.upper_inc = not empty and upper is not None and bounds[1] == "]"
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (
+            _Range(Decimal("1.25"), Decimal("2.50")),
+            {"lower": "1.25", "upper": "2.50", "bounds": "[)"},
+        ),
+        (
+            _Range(None, dt.date(2026, 11, 30), "(]"),
+            {"lower": None, "upper": "2026-11-30", "bounds": "(]"},
+        ),
+        (_Range(), {"lower": None, "upper": None, "bounds": "()"}),
+        (_Range(empty=True), {"lower": None, "upper": None, "bounds": ""}),
+    ],
+)
+def test_ranges_keep_normalized_bounds_and_distinguish_empty(value, expected):
+    assert normalize_value(value) == expected

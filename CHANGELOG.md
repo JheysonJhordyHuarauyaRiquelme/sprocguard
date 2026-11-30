@@ -7,6 +7,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Normalize intervals as exact ISO 8601 durations, arrays/JSON values recursively,
+  and PostgreSQL range bounds without requiring psycopg. Network addresses retain
+  their string form; existing scalar normalization, including bool-to-int, is unchanged (#27, thanks @jwalith4418-Mj).
 - PostgreSQL port of the demo database in `examples/postgres/demo.sql` (#26, thanks @alessiodicomo).
 - `analysis.strip_comments_and_strings_pg()` for PostgreSQL comments, escape strings, double-quoted identifiers, and dollar-quoted bodies/literals (#28, thanks @techkayacodes).
 
