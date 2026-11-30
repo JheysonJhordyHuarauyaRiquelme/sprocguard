@@ -6,6 +6,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `analysis.strip_comments_and_strings_pg()` for PostgreSQL comments, escape strings, double-quoted identifiers, and dollar-quoted bodies/literals (#28, thanks @techkayacodes).
+
 ### Changed
 - Clearer message when a procedure is blocked because of table-valued parameters, with a test for that path (#24, thanks @AzalHoseinian).
 - Engine-specific SQL for the protective transaction, the server clock, the current database
