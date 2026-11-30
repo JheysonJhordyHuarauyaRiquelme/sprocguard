@@ -5,6 +5,7 @@ from sprocguard.analysis import (
     count_branches,
     inspect_procedure,
     strip_comments_and_strings,
+    strip_comments_and_strings_pg,
     suggest_cases,
     type_decl,
     write_targets_from_text,
@@ -20,6 +21,54 @@ def test_strip_removes_comments_and_strings():
     out = strip_comments_and_strings(sql)
     assert "xp_cmdshell" not in out and "GETDATE" not in out and "ROLLBACK" not in out
     assert out.count("''") == 2
+
+
+def test_strip_pg_removes_comments_and_strings_in_body():
+    sql = """
+    CREATE OR REPLACE FUNCTION public.run_job(p_id int)
+    RETURNS void
+    LANGUAGE plpgsql
+    AS $body$
+    DECLARE
+        -- dblink('conn', 'SELECT 1')
+        /* outer /* nested dblink('inner') */ */
+        v_esc text := E'it\\'s COPY t TO PROGRAM ''sh''';
+        v_lit text := $$COPY t TO PROGRAM 'rm -rf /'$$;
+        v_tag text := $q$COPY t TO PROGRAM 'id'$q$;
+    BEGIN
+        SELECT * FROM "My Table" WHERE id = $1;
+        PERFORM dblink('live_conn', 'SELECT 1');
+    END;
+    $body$;
+    """
+    out = strip_comments_and_strings_pg(sql)
+    assert "COPY" not in out
+    assert "TO PROGRAM" not in out
+    assert "nested" not in out
+    assert "live_conn" not in out
+    assert '"My Table"' in out
+    assert "$1" in out
+    assert "PERFORM dblink('', '')" in out
+
+
+def test_strip_pg_outer_untagged_dollar_body_and_standalone_literals():
+    fn = "CREATE FUNCTION f() RETURNS text AS $$ SELECT $1, E'a\\\\', 'b''c' $$ LANGUAGE sql;"
+    fn_out = strip_comments_and_strings_pg(fn)
+    assert "SELECT $1, '', ''" in fn_out
+
+    standalone = "SELECT $$COPY t TO PROGRAM 'sh'$$, $lit$dblink('x')$lit$;"
+    standalone_out = strip_comments_and_strings_pg(standalone)
+    assert "COPY" not in standalone_out
+    assert "dblink" not in standalone_out
+    assert standalone_out.count("''") == 2
+
+
+def test_strip_pg_preserves_double_quoted_identifiers_and_do_blocks():
+    sql = 'DO $$ BEGIN SELECT * FROM "weird--name /* ok */", "a""b"; -- dblink(\'x\')\n END; $$;'
+    out = strip_comments_and_strings_pg(sql)
+    assert '"weird--name /* ok */"' in out
+    assert '"a""b"' in out
+    assert "dblink" not in out
 
 
 def test_risks_ignore_comments_but_find_real_code():
@@ -86,3 +135,12 @@ def test_suggest_cases_uses_real_values(db):
     assert customer["real_values"] == [1, 2]
     assert customer["real_values_from"] == "dbo.Customers.CustomerId"
     assert None in customer["edge_values"]
+
+
+def test_table_valued_parameter_blocks(db):
+    db.procs["dbo.usp_placeorder"].table_type_params = ["@ProductId"]
+    info = inspect_procedure(db, "dbo.usp_PlaceOrder")
+    risk = next(r for r in info.risks if r.code == "table_valued_parameter")
+    assert risk.severity == "block"
+    assert risk.evidence == ["@ProductId"]
+    assert info.blocked

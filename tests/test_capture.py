@@ -127,3 +127,9 @@ def test_dates_equal_in_both_runs_are_still_volatile(db, config):
     assert "dbo.Orders.OrderDate" in volatile and "dbo.AuditLog.At" in volatile
     db.frozen_clock = False  # "the next day": dates are different now
     assert verify(db, config, "dbo.usp_PlaceOrder")["passed"]
+
+
+def test_capture_refuses_table_valued_parameters(db, config):
+    db.procs["dbo.usp_placeorder"].table_type_params = ["@ProductId"]
+    with pytest.raises(SafetyError, match="cannot capture procedures with table-valued parameters"):
+        capture_baseline(db, config, "dbo.usp_PlaceOrder", PLACE_ORDER_CASES)

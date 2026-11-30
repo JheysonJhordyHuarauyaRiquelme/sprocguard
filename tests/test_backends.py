@@ -1,0 +1,69 @@
+"""The backend layer: capture asks the backend, and the rollback always runs."""
+
+from __future__ import annotations
+
+import copy
+
+import pytest
+from conftest import PLACE_ORDER_CASES
+
+from sprocguard.analysis import inspect_procedure
+from sprocguard.backends import SQL_SERVER, SqlServerBackend, backend_for
+from sprocguard.capture import capture_baseline, plan_tables, run_case
+from sprocguard.db import SafetyError
+
+
+class RecordingBackend(SqlServerBackend):
+    """SQL Server behavior, plus a log of what capture asked for."""
+
+    def __init__(self, fail_begin: bool = False) -> None:
+        self.calls: list[str] = []
+        self.fail_begin = fail_begin
+
+    def begin_protective_transaction(self, db, lock_timeout_seconds):
+        self.calls.append("begin")
+        super().begin_protective_transaction(db, lock_timeout_seconds)
+        if self.fail_begin:
+            raise SafetyError("simulated failure after BEGIN")
+
+    def end_protective_transaction(self, db):
+        self.calls.append("end")
+        super().end_protective_transaction(db)
+
+    def snapshot(self, db, table):
+        self.calls.append(f"snapshot:{table}")
+        return super().snapshot(db, table)
+
+
+def test_connections_default_to_sql_server(db):
+    assert backend_for(db) is SQL_SERVER
+    assert SQL_SERVER.name == "sqlserver"
+    assert SQL_SERVER.quote_name("dbo", "we]ird") == "[dbo].[we]]ird]"
+
+
+def test_capture_goes_through_the_connection_backend(db, config):
+    backend = RecordingBackend()
+    db.backend = backend
+    original = copy.deepcopy(db.tables)
+    capture_baseline(db, config, "dbo.usp_PlaceOrder", PLACE_ORDER_CASES[:1])
+    assert db.tables == original
+    assert db.trancount == 0
+    # Two runs per case, each one opened and closed by the backend.
+    assert backend.calls.count("begin") == 2
+    assert backend.calls.count("end") == 2
+    first_run = backend.calls[: backend.calls.index("end") + 1]
+    assert first_run[0] == "begin" and first_run[-1] == "end"
+    assert "snapshot:dbo.Orders" in first_run
+
+
+def test_rollback_runs_even_if_opening_the_transaction_fails(db, config):
+    backend = RecordingBackend(fail_begin=True)
+    db.backend = backend
+    info = inspect_procedure(db, "dbo.usp_PlaceOrder")
+    tables, skipped = plan_tables(db, info.writes, config.safety.max_rows_per_table)
+    original = copy.deepcopy(db.tables)
+    with pytest.raises(SafetyError, match="simulated failure"):
+        run_case(db, info, PLACE_ORDER_CASES[0]["params"], tables, skipped, config)
+    assert backend.calls == ["begin", "end"], "nothing may run outside the transaction"
+    assert db.trancount == 0
+    assert db.tables == original
