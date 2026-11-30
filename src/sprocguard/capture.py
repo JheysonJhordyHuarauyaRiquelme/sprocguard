@@ -2,13 +2,9 @@
 
 Safety model
 ------------
-Every execution happens inside a transaction that is always rolled back:
-
-1. ``SET IMPLICIT_TRANSACTIONS ON`` so that even if the procedure ends the
-   transaction on its own (``ROLLBACK``), any later change opens a new one.
-2. Two nested ``BEGIN TRANSACTION`` so a stray ``COMMIT`` inside the procedure
-   only lowers the nesting level instead of committing.
-3. ``IF @@TRANCOUNT > 0 ROLLBACK`` at the end, in a ``finally`` block.
+Every execution happens inside a transaction that is always rolled back. The
+database backend opens and closes it (see ``backends/sqlserver.py`` for how SQL
+Server guards against a procedure that commits or rolls back on its own).
 
 Changes in tables are measured by snapshotting the tables the procedure writes
 before and after the call, inside that same transaction.
@@ -18,19 +14,18 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from . import __version__
 from .analysis import ProcedureInfo, inspect_procedure, quote_name
+from .backends import SQL_SERVER, backend_for
 from .compare import compare_run, diff_table, learn_volatility
 from .config import Config
 from .db import Database, ResultSet, SafetyError
 
 RETURN_COLUMN = "__sprocguard_return_value"
-CLOCK_SQL = "SELECT SYSDATETIME() AS l, SYSUTCDATETIME() AS u"
 
 
 class CaptureError(Exception):
@@ -107,37 +102,8 @@ def build_exec_batch(info: ProcedureInfo, params: dict[str, Any]) -> tuple[str, 
 
 
 def clean_error(exc: BaseException) -> str:
-    """Turn a driver exception into the SQL Server message only."""
-    args = tuple(getattr(exc, "args", ()))
-    if args and isinstance(args[0], tuple):  # some drivers wrap (number, message) in a tuple
-        args = args[0]
-    if len(args) >= 2 and isinstance(args[0], int) and isinstance(args[1], (bytes, str)):
-        # pymssql: (number, b'message ...DB-Lib error message ...')
-        message = args[1].decode("utf-8", "replace") if isinstance(args[1], bytes) else args[1]
-        text = message
-    else:
-        parts = [a for a in args if isinstance(a, str)]
-        text = max(parts, key=len) if parts else str(exc)
-    text = re.sub(r"(\[[^\]]*\])+", "", text)
-    text = re.sub(r"\s*\(\d+\)\s*\(SQL\w+\)\s*$", "", text)
-    text = re.sub(r"DB-Lib error message \d+, severity \d+:.*", "", text, flags=re.DOTALL)
-    return " ".join(text.split())
-
-
-def _primary_key(db: Database, table: str) -> list[str]:
-    rows = db.query(
-        "SELECT c.name FROM sys.indexes i "
-        "JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id "
-        "JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id "
-        "WHERE i.object_id = OBJECT_ID(?) AND i.is_primary_key = 1 ORDER BY ic.key_ordinal",
-        (table,),
-    )
-    return [r["name"] for r in rows]
-
-
-def _snapshot(db: Database, table: str) -> list[dict[str, Any]]:
-    schema, name = table.split(".", 1)
-    return db.query(f"SELECT * FROM {quote_name(schema, name)}")
+    """Turn a SQL Server driver exception into the SQL Server message only."""
+    return SQL_SERVER.clean_error(exc)
 
 
 def plan_tables(
@@ -146,16 +112,16 @@ def plan_tables(
     """Decide which tables can be snapshotted. Returns (table -> key columns, table -> skip reason)."""
     usable: dict[str, list[str]] = {}
     skipped: dict[str, str] = {}
+    backend = backend_for(db)
     for table in tables:
-        schema, name = table.split(".", 1)
-        count = db.query(f"SELECT COUNT_BIG(*) AS n FROM {quote_name(schema, name)}")[0]["n"]
+        count = backend.count_rows(db, table)
         if count > max_rows:
             skipped[table] = (
                 f"{count} rows is more than [safety].max_rows_per_table ({max_rows}); "
                 f"changes in this table are not compared."
             )
         else:
-            usable[table] = _primary_key(db, table)
+            usable[table] = backend.primary_key(db, table)
     return usable, skipped
 
 
@@ -169,17 +135,12 @@ def run_case(
 ) -> dict[str, Any]:
     """Execute one case inside a transaction that is always rolled back."""
     batch, values = build_exec_batch(info, params)
-    timeout_ms = int(config.safety.lock_timeout_seconds * 1000)
-    db.execute(
-        f"SET IMPLICIT_TRANSACTIONS ON; SET LOCK_TIMEOUT {timeout_ms}; "
-        "BEGIN TRANSACTION; BEGIN TRANSACTION;"
-    )
+    backend = backend_for(db)
     try:
-        level = db.query("SELECT @@TRANCOUNT AS n")[0]["n"]
-        if level < 2:
-            raise SafetyError("Could not open the protective transaction; nothing was executed.")
-        before = {t: _snapshot(db, t) for t in tables}
-        clock_start = db.query(CLOCK_SQL)[0]
+        # Inside the try: if opening the transaction half-fails, it is still rolled back.
+        backend.begin_protective_transaction(db, config.safety.lock_timeout_seconds)
+        before = {t: backend.snapshot(db, t) for t in tables}
+        clock_start = backend.clock(db)
         error = None
         sets: list[ResultSet] = []
         try:
@@ -187,11 +148,11 @@ def run_case(
         except Exception as exc:  # the procedure's own error is part of its behavior
             if not _is_db_error(db, exc):
                 raise
-            error = clean_error(exc)
-        clock_end = db.query(CLOCK_SQL)[0]
-        after = {t: _snapshot(db, t) for t in tables}
+            error = backend.clean_error(exc)
+        clock_end = backend.clock(db)
+        after = {t: backend.snapshot(db, t) for t in tables}
     finally:
-        db.execute("IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION; SET IMPLICIT_TRANSACTIONS OFF;")
+        backend.end_protective_transaction(db)
 
     return_value = None
     outputs: dict[str, Any] = {}
@@ -209,8 +170,8 @@ def run_case(
         "tables": {t: diff_table(before[t], after[t], key) for t, key in tables.items()},
         # Server time while the procedure ran, used to spot columns that hold "now".
         "clock": {
-            "local": [clock_start["l"], clock_end["l"]],
-            "utc": [clock_start["u"], clock_end["u"]],
+            "local": [clock_start[0], clock_end[0]],
+            "utc": [clock_start[1], clock_end[1]],
         },
     }
     for table, reason in skipped.items():
@@ -249,7 +210,7 @@ def _check_runnable(info: ProcedureInfo, config: Config) -> None:
 
 
 def _current_database(db: Database) -> str:
-    return db.query("SELECT DB_NAME() AS name")[0]["name"]
+    return backend_for(db).current_database(db)
 
 
 def capture_baseline(
