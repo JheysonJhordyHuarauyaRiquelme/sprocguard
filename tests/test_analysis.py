@@ -135,3 +135,12 @@ def test_suggest_cases_uses_real_values(db):
     assert customer["real_values"] == [1, 2]
     assert customer["real_values_from"] == "dbo.Customers.CustomerId"
     assert None in customer["edge_values"]
+
+
+def test_table_valued_parameter_blocks(db):
+    db.procs["dbo.usp_placeorder"].table_type_params = ["@ProductId"]
+    info = inspect_procedure(db, "dbo.usp_PlaceOrder")
+    risk = next(r for r in info.risks if r.code == "table_valued_parameter")
+    assert risk.severity == "block"
+    assert risk.evidence == ["@ProductId"]
+    assert info.blocked

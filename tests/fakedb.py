@@ -32,6 +32,7 @@ class FakeProc:
     writes: list[str]
     body: Callable[[FakeDatabase, dict[str, Any]], tuple[list[ResultSet], int, dict[str, Any]]]
     first_result_set: list[tuple[str, str]] | None = None
+    table_type_params: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -158,7 +159,9 @@ class FakeDatabase:
             rows = []
             for name, typ, is_out in p.params:
                 base = typ.split("(")[0]
-                rows.append([name, base, base, -1 if "max" in typ else 50, 18, 2, int(is_out), 0])
+                max_length = -1 if "max" in typ else 50
+                is_table = int(name in p.table_type_params)
+                rows.append([name, base, base, max_length, 18, 2, int(is_out), is_table])
             return [
                 ResultSet(
                     [

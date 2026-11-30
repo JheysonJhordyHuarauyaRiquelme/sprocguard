@@ -7,7 +7,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- `analysis.strip_comments_and_strings_pg()` for PostgreSQL comments, escape strings, double-quoted identifiers, and dollar-quoted bodies/literals (#28).
+- `analysis.strip_comments_and_strings_pg()` for PostgreSQL comments, escape strings, double-quoted identifiers, and dollar-quoted bodies/literals (#28, thanks @techkayacodes).
+
+### Changed
+- Clearer message when a procedure is blocked because of table-valued parameters, with a test for that path (#24, thanks @AzalHoseinian).
+- Engine-specific SQL for the protective transaction, the server clock, the current database
+  and table snapshots moved to a new `backends` package (`SqlServerBackend`), the first step
+  towards PostgreSQL support (#25). SQL Server behavior is unchanged.
+- If opening the protective transaction fails halfway, the rollback still runs.
 
 ## [0.3.1] - 2026-11-29
 
