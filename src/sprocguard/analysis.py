@@ -455,7 +455,8 @@ def inspect_procedure(db: Database, name: str) -> ProcedureInfo:
             Risk(
                 "table_valued_parameter",
                 "block",
-                "Table-valued parameters are not supported yet in sprocguard 0.1.",
+                "sprocguard cannot capture procedures with table-valued parameters yet. "
+                "See the roadmap: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard#roadmap",
                 [p.name for p in parameters if p.is_table_type],
             )
         )

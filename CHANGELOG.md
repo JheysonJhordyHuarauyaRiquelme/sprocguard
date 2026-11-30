@@ -7,6 +7,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- Clearer message when a procedure is blocked because of table-valued parameters, with a test for that path (#24, thanks @AzalHoseinian).
 - Engine-specific SQL for the protective transaction, the server clock, the current database
   and table snapshots moved to a new `backends` package (`SqlServerBackend`), the first step
   towards PostgreSQL support (#25). SQL Server behavior is unchanged.
