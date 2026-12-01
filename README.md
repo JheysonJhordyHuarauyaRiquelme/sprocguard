@@ -167,7 +167,7 @@ sprocguard verify [<proc> ...]                    verify one, several or all bas
                                                   [--markdown-report report.md]
                                                   [--only-failures]
 sprocguard tsqlt <proc>                           generate tSQLt tests (read-only procedures)
-sprocguard list                                   list baselines
+sprocguard list [--table <table>]                 list baselines
 sprocguard serve                                  run the MCP server (stdio)
 ```
 
