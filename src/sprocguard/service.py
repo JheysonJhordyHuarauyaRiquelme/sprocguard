@@ -114,8 +114,11 @@ def generate_tsqlt(procedure: str, config_path: str | None = None) -> dict[str, 
         return result
 
 
-def list_baselines(config_path: str | None = None) -> list[dict[str, Any]]:
+def list_baselines(
+    config_path: str | None = None, table: str | None = None
+) -> list[dict[str, Any]]:
     config = load_config(config_path)
+    want = capture._normalize_table(table.strip()).lower() if table is not None else None
     items = []
     if config.baseline_path.exists():
         for path in sorted(config.baseline_path.glob("*.json")):
@@ -123,10 +126,16 @@ def list_baselines(config_path: str | None = None) -> list[dict[str, Any]]:
                 data = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError):
                 continue
+            watched = list(data.get("watched_tables", []))
+            if want is not None and not any(
+                capture._normalize_table(t.strip()).lower() == want for t in watched
+            ):
+                continue
             items.append(
                 {
                     "procedure": data.get("procedure"),
                     "cases": len(data.get("cases", [])),
+                    "watched_tables": watched,
                     "captured_at": data.get("captured_at"),
                     "file": str(path),
                 }
