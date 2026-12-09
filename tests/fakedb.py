@@ -11,11 +11,18 @@ from __future__ import annotations
 import copy
 import itertools
 import re
+import zlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
 from sprocguard.db import ResultSet
+
+
+def _object_id(name: str) -> int:
+    # Stable across runs: hash() of a str changes with PYTHONHASHSEED and two
+    # procedure names could collide modulo 10000 on some runs.
+    return zlib.crc32(name.encode())
 
 
 class FakeDbError(Exception):
@@ -145,17 +152,17 @@ class FakeDatabase:
             return [
                 ResultSet(
                     ["object_id", "schema_name", "name", "type"],
-                    [[hash(p.name) % 10000, p.schema, p.name, "P "]],
+                    [[_object_id(p.name), p.schema, p.name, "P "]],
                 )
             ]
         if s.startswith("SELECT OBJECT_DEFINITION(?)"):
-            p = next(p for p in self.procs.values() if hash(p.name) % 10000 == params[0])
+            p = next(p for p in self.procs.values() if _object_id(p.name) == params[0])
             return [ResultSet(["definition"], [[p.definition]])]
         if s.startswith("SELECT OBJECT_DEFINITION(OBJECT_ID(?))"):
             p = self._proc(params[0])
             return [ResultSet(["definition"], [[p.definition if p else None]])]
         if "FROM sys.parameters p" in s:
-            p = next(p for p in self.procs.values() if hash(p.name) % 10000 == params[0])
+            p = next(p for p in self.procs.values() if _object_id(p.name) == params[0])
             rows = []
             for name, typ, is_out in p.params:
                 base = typ.split("(")[0]
@@ -197,7 +204,7 @@ class FakeDatabase:
         if "FROM sys.triggers" in s:
             return [ResultSet(["schema_name", "name"], [])]
         if "dm_exec_describe_first_result_set_for_object" in s:
-            p = next(p for p in self.procs.values() if hash(p.name) % 10000 == params[0])
+            p = next(p for p in self.procs.values() if _object_id(p.name) == params[0])
             if not p.first_result_set:
                 return [ResultSet(["name", "system_type_name", "is_nullable", "error_message"], [])]
             return [
