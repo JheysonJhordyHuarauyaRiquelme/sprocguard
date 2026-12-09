@@ -14,6 +14,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   `watched_tables` (#23, thanks @techkayacodes).
 - Tests for `explain_errors()`: SQL Server driver errors reach the AI agent as a clear tool
   error, and other exceptions pass through unchanged (#17, thanks @techkayacodes).
+- The Spanish README gains the full command list and the MCP tools table (#15).
 - Normalize intervals as exact ISO 8601 durations, arrays/JSON values recursively,
   and PostgreSQL range bounds without requiring psycopg. Network addresses retain
   their string form; existing scalar normalization, including bool-to-int, is unchanged (#27, thanks @jwalith4418-Mj).
