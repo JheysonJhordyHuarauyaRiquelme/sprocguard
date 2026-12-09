@@ -115,7 +115,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     p = sub.add_parser("tsqlt", help="Generate tSQLt tests from a baseline")
     p.add_argument("procedure")
-    sub.add_parser("list", help="List baselines")
+    p = sub.add_parser("list", help="List baselines")
+    p.add_argument("--table", metavar="NAME", help="Only show baselines watching this table")
     sub.add_parser("serve", help="Run the MCP server over stdio")
 
     args = parser.parse_args(argv)
@@ -178,9 +179,11 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "tsqlt":
             _print(service.generate_tsqlt(args.procedure, args.config), args.json)
         elif args.command == "list":
-            baselines = service.list_baselines(args.config)
+            baselines = service.list_baselines(args.config, table=args.table)
             if baselines or args.json:
                 _print(baselines, args.json)
+            elif args.table:
+                print(f"No baselines watch {args.table}.")
             else:
                 print(
                     "No baselines yet. Capture one with 'sprocguard capture <proc> --cases cases.json'."

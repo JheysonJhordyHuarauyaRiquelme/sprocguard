@@ -208,3 +208,31 @@ def test_capture_cases_skips_missing_procedures_only_when_asked(cli, capsys):
     results = {r["procedure"]: r for r in json.loads(capsys.readouterr().out)}
     assert results["dbo.usp_NotCreatedYet"]["status"] == "skipped"
     assert results["dbo.usp_PlaceOrder"]["status"] == "captured"
+
+
+def test_list_filters_baselines_by_watched_table(cli, capsys):
+    folder = _cases_folder(cli.parent, with_new_procedure=False)
+    assert main(["capture-cases", str(folder)]) == 0
+    capsys.readouterr()
+
+    assert main(["--json", "list"]) == 0
+    all_baselines = {b["procedure"]: b for b in json.loads(capsys.readouterr().out)}
+    assert set(all_baselines) == {"dbo.usp_PlaceOrder", "dbo.usp_GetCustomerOrders"}
+    assert "dbo.Orders" in all_baselines["dbo.usp_PlaceOrder"]["watched_tables"]
+    assert all_baselines["dbo.usp_GetCustomerOrders"]["watched_tables"] == []
+
+    for table_arg in ("dbo.Orders", "orders", "[dbo].[Orders]"):
+        assert main(["--json", "list", "--table", table_arg]) == 0
+        filtered = json.loads(capsys.readouterr().out)
+        assert [b["procedure"] for b in filtered] == ["dbo.usp_PlaceOrder"]
+
+    assert main(["list", "--table", "dbo.Orders"]) == 0
+    out = capsys.readouterr().out
+    assert "dbo.usp_PlaceOrder" in out
+    assert "dbo.usp_GetCustomerOrders" not in out
+
+    assert main(["list", "--table", "dbo.NoSuchTable"]) == 0
+    assert capsys.readouterr().out.strip() == "No baselines watch dbo.NoSuchTable."
+
+    assert main(["--json", "list", "--table", "dbo.NoSuchTable"]) == 0
+    assert json.loads(capsys.readouterr().out) == []
