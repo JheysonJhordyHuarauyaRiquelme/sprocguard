@@ -6,7 +6,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-09
+
 ### Added
+- `sprocguard list --table NAME` shows only the baselines that watch that table; the name is
+  matched case-insensitively and with or without brackets or schema. `list` output now includes
+  `watched_tables` (#23, thanks @techkayacodes).
+- Tests for `explain_errors()`: SQL Server driver errors reach the AI agent as a clear tool
+  error, and other exceptions pass through unchanged (#17, thanks @techkayacodes).
+- The Spanish README gains the full command list and the MCP tools table (#15).
 - Normalize intervals as exact ISO 8601 durations, arrays/JSON values recursively,
   and PostgreSQL range bounds without requiring psycopg. Network addresses retain
   their string form; existing scalar normalization, including bool-to-int, is unchanged (#27, thanks @jwalith4418-Mj).
@@ -84,7 +92,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - MCP server with six tools, an Agent Skill and a Claude Code plugin.
 - Every run happens inside a transaction that is always rolled back.
 
-[Unreleased]: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/compare/v0.1.1...v0.2.0

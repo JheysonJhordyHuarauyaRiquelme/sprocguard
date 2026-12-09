@@ -79,6 +79,29 @@ sqlcmd -S localhost -E -i examples/regression.sql  # un refactor "inofensivo"
 sprocguard verify dbo.usp_PlaceOrder                # detecta el cambio de redondeo (código de salida 2)
 ```
 
+## Comandos
+
+```text
+sprocguard init                                   crea sprocguard.toml
+sprocguard inspect <proc> [--definition]          describe un procedure y sus riesgos
+sprocguard suggest <proc>                         sugiere valores para los parámetros
+sprocguard capture <proc> --cases cases.json      captura un baseline  [--watch schema.table ...] [--overwrite]
+sprocguard capture-cases <folder or files>        captura cada archivo de casos (usp_X.json -> dbo.usp_X)
+                                                  [--overwrite] [--skip-missing]
+sprocguard verify [<proc> ...]                    verifica uno, varios o todos los baselines (código 2 si algo cambió)
+                                                  [--markdown-report report.md]
+                                                  [--only-failures]
+sprocguard tsqlt <proc>                           genera tests de tSQLt (procedures de solo lectura)
+sprocguard list [--table <table>]                 lista los baselines (con --table, solo los que vigilan esa tabla)
+sprocguard serve                                  inicia el servidor MCP (stdio)
+```
+
+Agrega `--json` para obtener una salida que otros programas puedan leer.
+
+Con `sprocguard verify --only-failures`, cada procedure que pasa queda en una sola línea `PASS`
+y de los que cambiaron solo se muestran los casos que fallan, con sus diferencias. La salida
+JSON y los reportes Markdown no cambian.
+
 ## Verificar en cada pull request (GitHub Action)
 
 Este repositorio también es una GitHub Action, publicada en el
@@ -97,7 +120,7 @@ Copia [el workflow completo](examples/workflows/sprocguard.yml) en la carpeta
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: JheysonJhordyHuarauyaRiquelme/sprocguard@v0.3.1
+- uses: JheysonJhordyHuarauyaRiquelme/sprocguard@v0.4.0
   with:
     mode: base-branch
     cases: db/cases
@@ -140,6 +163,15 @@ Con [uv](https://docs.astral.sh/uv/) ni siquiera necesitas instalarlo antes: usa
 sprocguard también está en el [MCP Registry](https://registry.modelcontextprotocol.io) como
 `io.github.JheysonJhordyHuarauyaRiquelme/sprocguard`.
 
+| Herramienta | Qué hace | Solo lectura |
+|---|---|---|
+| `inspect_procedure` | Parámetros, tablas que lee y escribe, procedures y triggers involucrados, riesgos | sí |
+| `suggest_cases` | Valores reales de parámetros tomados de tablas relacionadas, más valores límite | sí |
+| `capture_baseline` | Registra el comportamiento actual (no sobrescribe salvo que se pida) | escribe un archivo |
+| `verify_procedure` | Vuelve a ejecutar los casos y lista cada diferencia | sí |
+| `generate_tsqlt_tests` | Convierte un baseline en tests de tSQLt | escribe un archivo |
+| `list_baselines` | Lista los baselines capturados | sí |
+
 ## Solución de problemas
 
 **No encuentra el driver ODBC.** Revisa cuál tienes con
@@ -171,7 +203,7 @@ se ejecuta en las bases que listas, a propósito. Si es una base de desarrollo, 
 - [ ] Exportación a tSQLt con `FakeTable` para procedures que modifican datos
 - [ ] Parámetros con valores de tabla (table-valued parameters)
 - [ ] `sprocguard impact <tabla>`: verificar todos los procedures que usan una tabla que vas a cambiar
-- [ ] Soporte para PostgreSQL
+- [ ] Soporte para PostgreSQL (en progreso, ver [#25](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/25))
 - [x] Publicación en PyPI y en el MCP Registry
 - [x] GitHub Action que verifica los procedures en cada pull request
 - [x] Publicación de la Action en el GitHub Marketplace
