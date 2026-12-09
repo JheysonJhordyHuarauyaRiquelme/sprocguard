@@ -97,7 +97,7 @@ Copia [el workflow completo](examples/workflows/sprocguard.yml) en la carpeta
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: JheysonJhordyHuarauyaRiquelme/sprocguard@v0.3.1
+- uses: JheysonJhordyHuarauyaRiquelme/sprocguard@v0.4.0
   with:
     mode: base-branch
     cases: db/cases

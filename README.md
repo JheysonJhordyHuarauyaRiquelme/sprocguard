@@ -207,7 +207,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: JheysonJhordyHuarauyaRiquelme/sprocguard@v0.3.1
+      - uses: JheysonJhordyHuarauyaRiquelme/sprocguard@v0.4.0
         with:
           mode: base-branch
           cases: db/cases
@@ -228,7 +228,7 @@ compared on the data they build.
 
 ```yaml
       - uses: actions/checkout@v7
-      - uses: JheysonJhordyHuarauyaRiquelme/sprocguard@v0.3.1
+      - uses: JheysonJhordyHuarauyaRiquelme/sprocguard@v0.4.0
         with:
           setup-scripts: |
             db/schema.sql
