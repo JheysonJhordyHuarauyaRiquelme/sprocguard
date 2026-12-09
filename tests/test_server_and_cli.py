@@ -1,10 +1,11 @@
 import asyncio
 
 import pytest
+from mcp.server.mcpserver.exceptions import ToolError
 
 from sprocguard.cli import main
 from sprocguard.config import ConfigError, load_config
-from sprocguard.server import build_server
+from sprocguard.server import build_server, explain_errors
 
 
 def test_mcp_server_exposes_tools_with_annotations():
@@ -107,3 +108,27 @@ def test_invalid_environment_overrides(tmp_path, monkeypatch, env, message):
         monkeypatch.setenv(key, value)
     with pytest.raises(ConfigError, match=message):
         load_config(path)
+
+
+@pytest.mark.parametrize("module_name", ["pyodbc", "pymssql", "_mssql", "pymssql._pymssql"])
+def test_explain_errors_wraps_database_driver_exceptions(module_name):
+    driver_error = type("ProgrammingError", (Exception,), {"__module__": module_name})
+
+    @explain_errors
+    def failing_tool():
+        raise driver_error("Login failed for user 'sa'")
+
+    with pytest.raises(ToolError) as exc_info:
+        failing_tool()
+
+    assert str(exc_info.value).startswith("SQL Server error:")
+    assert "Login failed for user 'sa'" in str(exc_info.value)
+
+
+def test_explain_errors_preserves_non_driver_exceptions():
+    @explain_errors
+    def failing_tool():
+        raise ValueError("unexpected bug")
+
+    with pytest.raises(ValueError, match="unexpected bug"):
+        failing_tool()
