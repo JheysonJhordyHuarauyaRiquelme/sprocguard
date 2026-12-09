@@ -5,18 +5,22 @@ next, see the design issue), the engine-specific SQL lives behind the
 ``Backend`` protocol. The rest of sprocguard asks the backend instead of writing
 engine SQL itself.
 
-So far the backend owns the connection, the protective transaction, the server
-clock, the current database and table snapshots. Catalog introspection
-(``analysis.py``) and the call batch move here in later steps.
+The backend owns the connection, the protective transaction, the server clock,
+the current database, table snapshots, catalog introspection (used by
+``analysis.py``), the static risk rules and the batch that calls a procedure.
 """
 
 from __future__ import annotations
 
-from typing import Any, Protocol
+import re
+from typing import TYPE_CHECKING, Any, Protocol
 
 from ..config import Config, ConfigError
 from ..db import Database, SafetyError
 from .sqlserver import SqlServerBackend
+
+if TYPE_CHECKING:
+    from ..analysis import ProcedureInfo
 
 
 class Backend(Protocol):
@@ -59,6 +63,42 @@ class Backend(Protocol):
     def clean_error(self, exc: BaseException) -> str:
         """Turn a driver exception into the database's own message."""
         ...
+
+    # Static analysis of routine text.
+    risk_rules: list[tuple[str, str, str, str]]
+    """(code, severity, regex, message) checked against the routine text."""
+    own_header: re.Pattern[str]
+    """Matches the routine's own CREATE header, which is not DDL the routine runs."""
+
+    def strip_comments_and_strings(self, sql: str) -> str: ...
+
+    # Catalog introspection.
+    def find_routine(self, db: Database, name: str) -> dict[str, Any] | None: ...
+
+    def routine_kind(self, routine: dict[str, Any]) -> str: ...
+
+    def definition(self, db: Database, object_id: int) -> str | None: ...
+
+    def definition_by_name(self, db: Database, name: str) -> str | None: ...
+
+    def parameters(self, db: Database, object_id: int) -> list[dict[str, Any]]: ...
+
+    def references(self, db: Database, qualified: str) -> list[dict[str, Any]]: ...
+
+    def resolve_table(self, db: Database, candidate: str) -> str | None: ...
+
+    def triggers(self, db: Database, table: str) -> list[str]: ...
+
+    def first_result_set(self, db: Database, object_id: int) -> list[dict[str, Any]] | None: ...
+
+    def has_column(self, db: Database, table: str, column: str) -> bool: ...
+
+    def sample_values(self, db: Database, table: str, column: str, limit: int) -> list[Any]: ...
+
+    # Calling a routine.
+    def build_call(
+        self, info: ProcedureInfo, params: dict[str, Any], return_column: str
+    ) -> tuple[str, list[Any]]: ...
 
 
 SQL_SERVER = SqlServerBackend()

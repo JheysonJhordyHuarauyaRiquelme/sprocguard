@@ -19,8 +19,8 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .analysis import ProcedureInfo, inspect_procedure, quote_name
-from .backends import SQL_SERVER, backend_for
+from .analysis import ProcedureInfo, inspect_procedure
+from .backends import SQL_SERVER, Backend, backend_for
 from .compare import compare_run, diff_table, learn_volatility
 from .config import Config
 from .db import Database, ResultSet, SafetyError
@@ -65,35 +65,11 @@ def _canonical_params(info: ProcedureInfo, params: dict[str, Any]) -> dict[str, 
     return result
 
 
-def build_exec_batch(info: ProcedureInfo, params: dict[str, Any]) -> tuple[str, list[Any]]:
+def build_exec_batch(
+    info: ProcedureInfo, params: dict[str, Any], backend: Backend = SQL_SERVER
+) -> tuple[str, list[Any]]:
     """Build the batch that executes the procedure and returns its return value and OUTPUT parameters."""
-    params = _canonical_params(info, params)
-    lines = ["SET NOCOUNT ON;", "DECLARE @__sg_rc int;"]
-    values: list[Any] = []
-    args: list[str] = []
-    outputs: list[tuple[str, str]] = []
-    for i, p in enumerate(info.parameters):
-        if p.is_output:
-            var = f"@__sg_out{i}"
-            if p.name in params:
-                lines.append(f"DECLARE {var} {p.type} = ?;")
-                values.append(params[p.name])
-            else:
-                lines.append(f"DECLARE {var} {p.type};")
-            args.append(f"{p.name} = {var} OUTPUT")
-            outputs.append((p.name, var))
-        elif p.name in params:
-            args.append(f"{p.name} = ?")
-            values.append(params[p.name])
-    call = f"EXEC @__sg_rc = {info.quoted_name}"
-    if args:
-        call += " " + ", ".join(args)
-    lines.append(call + ";")
-    select = [f"@__sg_rc AS {quote_name(RETURN_COLUMN)}"] + [
-        f"{var} AS {quote_name(name)}" for name, var in outputs
-    ]
-    lines.append("SELECT " + ", ".join(select) + ";")
-    return "\n".join(lines), values
+    return backend.build_call(info, _canonical_params(info, params), RETURN_COLUMN)
 
 
 # --------------------------------------------------------------------------------------
@@ -134,8 +110,8 @@ def run_case(
     config: Config,
 ) -> dict[str, Any]:
     """Execute one case inside a transaction that is always rolled back."""
-    batch, values = build_exec_batch(info, params)
     backend = backend_for(db)
+    batch, values = build_exec_batch(info, params, backend)
     try:
         # Inside the try: if opening the transaction half-fails, it is still rolled back.
         backend.begin_protective_transaction(db, config.safety.lock_timeout_seconds)

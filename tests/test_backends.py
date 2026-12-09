@@ -8,7 +8,7 @@ import pytest
 from conftest import PLACE_ORDER_CASES
 
 from sprocguard import backends
-from sprocguard.analysis import inspect_procedure
+from sprocguard.analysis import analyze_risks, inspect_procedure
 from sprocguard.backends import SQL_SERVER, SqlServerBackend, backend_for
 from sprocguard.capture import capture_baseline, plan_tables, run_case
 from sprocguard.config import ConfigError, load_config
@@ -114,3 +114,53 @@ def test_backend_named_refuses_unknown_engines():
     assert backends.backend_named("sqlserver") is SQL_SERVER
     with pytest.raises(ConfigError, match="Unknown"):
         backends.backend_named("oracle")
+
+
+class CatalogRecordingBackend(SqlServerBackend):
+    """SQL Server introspection, plus a log of which catalog questions were asked."""
+
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+
+    def find_routine(self, db, name):
+        self.asked.append("find_routine")
+        return super().find_routine(db, name)
+
+    def parameters(self, db, object_id):
+        self.asked.append("parameters")
+        return super().parameters(db, object_id)
+
+    def references(self, db, qualified):
+        self.asked.append("references")
+        return super().references(db, qualified)
+
+    def build_call(self, info, params, return_column):
+        self.asked.append("build_call")
+        return super().build_call(info, params, return_column)
+
+
+def test_inspection_and_the_call_go_through_the_backend(db, config):
+    backend = CatalogRecordingBackend()
+    db.backend = backend
+
+    info = inspect_procedure(db, "dbo.usp_PlaceOrder")
+    assert {"find_routine", "parameters", "references"} <= set(backend.asked)
+    assert [p.name for p in info.parameters] == [
+        "@CustomerId",
+        "@ProductId",
+        "@Quantity",
+        "@OrderId",
+    ]
+
+    tables, skipped = plan_tables(db, info.writes, config.safety.max_rows_per_table)
+    run_case(db, info, PLACE_ORDER_CASES[0]["params"], tables, skipped, config)
+    assert "build_call" in backend.asked
+
+
+def test_risk_rules_come_from_the_backend():
+    no_rules = SqlServerBackend()
+    no_rules.risk_rules = []
+
+    sql = "CREATE PROCEDURE dbo.p AS EXEC xp_cmdshell 'dir'"
+    assert [r.code for r in analyze_risks(sql)] == ["external_side_effect"]
+    assert analyze_risks(sql, no_rules) == []
