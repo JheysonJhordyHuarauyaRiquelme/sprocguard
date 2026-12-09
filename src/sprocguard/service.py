@@ -8,9 +8,10 @@ from contextlib import contextmanager
 from typing import Any
 
 from . import analysis, capture, tsqlt
+from .backends import connect
 from .cases import collect_case_files, load_cases, procedure_for
 from .config import Config, load_config
-from .db import Database, connect
+from .db import Database
 
 
 @contextmanager

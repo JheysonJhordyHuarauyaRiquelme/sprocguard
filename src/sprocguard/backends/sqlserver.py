@@ -11,16 +11,56 @@ Protective transaction
 
 from __future__ import annotations
 
+import os
 import re
 from typing import Any
 
-from ..db import Database, SafetyError
+from ..config import Config, ConfigError
+from ..db import Database, DriverDatabase, SafetyError
 
 CLOCK_SQL = "SELECT SYSDATETIME() AS l, SYSUTCDATETIME() AS u"
 
 
 class SqlServerBackend:
     name = "sqlserver"
+
+    def connect(self, config: Config) -> DriverDatabase:
+        """Open a pyodbc (ODBC string) or pymssql (SQL authentication) connection."""
+        conn_cfg = config.connection
+        if conn_cfg.driver == "pyodbc":
+            try:
+                import pyodbc
+            except ImportError as exc:  # pragma: no cover - depends on the machine
+                raise ConfigError(
+                    "pyodbc could not be loaded. Install the 'ODBC Driver 17 or 18 for SQL Server' "
+                    "or use pymssql (see README)."
+                ) from exc
+            raw = pyodbc.connect(conn_cfg.odbc, autocommit=True)
+            return DriverDatabase(raw, "qmark", (pyodbc.Error,))
+
+        try:
+            import pymssql
+        except ImportError as exc:  # pragma: no cover
+            raise ConfigError(
+                'pymssql is not installed: pip install "sprocguard[pymssql]"'
+            ) from exc
+        password = os.environ.get(conn_cfg.password_env)
+        if password is None:
+            raise ConfigError(
+                f"Set the {conn_cfg.password_env} environment variable with the password."
+            )
+        raw = pymssql.connect(
+            server=conn_cfg.server or "",
+            port=str(conn_cfg.port),
+            user=conn_cfg.user,
+            password=password,
+            database=conn_cfg.database or "",  # "" means the login's default database
+            autocommit=True,
+            # TDS 7.4 returns date, time and datetime2 as Python dates, like pyodbc does,
+            # so baselines captured with one driver compare cleanly with the other.
+            tds_version="7.4",
+        )
+        return DriverDatabase(raw, "pyformat", (pymssql.Error,))
 
     def quote_name(self, *parts: str) -> str:
         return ".".join("[" + part.replace("]", "]]") + "]" for part in parts)
