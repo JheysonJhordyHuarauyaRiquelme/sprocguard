@@ -15,6 +15,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Opening the connection and the allowed-database check moved to the database backend
   (`SqlServerBackend.connect()`, `backends.connect()`), phase 1 of PostgreSQL support (#25).
   SQL Server behavior is unchanged; `sprocguard.db.connect()` still works.
+- Catalog introspection (procedures, parameters, references, triggers, first result set, sample
+  values), the static risk rules and the batch that calls the procedure moved to the database
+  backend, phase 2 of PostgreSQL support (#25). No SQL statement changed.
 
 ## [0.4.0] - 2026-12-09
 
