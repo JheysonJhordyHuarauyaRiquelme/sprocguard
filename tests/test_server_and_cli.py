@@ -132,3 +132,37 @@ def test_explain_errors_preserves_non_driver_exceptions():
 
     with pytest.raises(ValueError, match="unexpected bug"):
         failing_tool()
+
+
+def _config_with_engine(tmp_path, engine_line):
+    path = tmp_path / "sprocguard.toml"
+    path.write_text(
+        f'[connection]\n{engine_line}odbc = "x"\n[safety]\nallowed_databases = ["DemoShop"]\n',
+        encoding="utf-8",
+    )
+    return path
+
+
+@pytest.mark.parametrize("engine_line", ["", 'engine = "sqlserver"\n', 'engine = "SQLServer"\n'])
+def test_engine_defaults_to_sql_server(tmp_path, engine_line):
+    config = load_config(_config_with_engine(tmp_path, engine_line))
+    assert config.connection.engine == "sqlserver"
+
+
+@pytest.mark.parametrize("engine", ["postgresql", "postgres"])
+def test_postgresql_engine_is_not_available_yet(tmp_path, engine):
+    path = _config_with_engine(tmp_path, f'engine = "{engine}"\n')
+    with pytest.raises(ConfigError, match=r"PostgreSQL support is planned for sprocguard 0\.5\.0"):
+        load_config(path)
+
+
+@pytest.mark.parametrize("engine_line", ['engine = "oracle"\n', "engine = 1\n"])
+def test_unknown_engine_is_refused(tmp_path, engine_line):
+    with pytest.raises(ConfigError, match=r"\[connection\]\.engine"):
+        load_config(_config_with_engine(tmp_path, engine_line))
+
+
+def test_environment_override_keeps_the_engine(tmp_path, monkeypatch):
+    path = _config_with_engine(tmp_path, 'engine = "sqlserver"\n')
+    monkeypatch.setenv("SPROCGUARD_SERVER", "localhost")
+    assert load_config(path).connection.engine == "sqlserver"

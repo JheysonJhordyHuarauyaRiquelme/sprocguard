@@ -6,6 +6,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Optional `[connection].engine` setting (default `"sqlserver"`, so existing configuration files
+  keep working). `"postgresql"` is recognized and refused with a clear message until PostgreSQL
+  support lands in 0.5.0 (#25).
+
+### Changed
+- Opening the connection and the allowed-database check moved to the database backend
+  (`SqlServerBackend.connect()`, `backends.connect()`), phase 1 of PostgreSQL support (#25).
+  SQL Server behavior is unchanged; `sprocguard.db.connect()` still works.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

@@ -7,9 +7,11 @@ import copy
 import pytest
 from conftest import PLACE_ORDER_CASES
 
+from sprocguard import backends
 from sprocguard.analysis import inspect_procedure
 from sprocguard.backends import SQL_SERVER, SqlServerBackend, backend_for
 from sprocguard.capture import capture_baseline, plan_tables, run_case
+from sprocguard.config import ConfigError, load_config
 from sprocguard.db import SafetyError
 
 
@@ -67,3 +69,48 @@ def test_rollback_runs_even_if_opening_the_transaction_fails(db, config):
     assert backend.calls == ["begin", "end"], "nothing may run outside the transaction"
     assert db.trancount == 0
     assert db.tables == original
+
+
+class ConnectingBackend(SqlServerBackend):
+    """Hands out the in-memory database instead of opening a real connection."""
+
+    def __init__(self, database) -> None:
+        self.database = database
+        self.connected_with = None
+
+    def connect(self, config):
+        self.connected_with = config
+        return self.database
+
+
+def _config(tmp_path, allowed):
+    path = tmp_path / "sprocguard.toml"
+    path.write_text(
+        f'[connection]\nodbc = "x"\n[safety]\nallowed_databases = {allowed!r}\n'.replace("'", '"'),
+        encoding="utf-8",
+    )
+    return load_config(path)
+
+
+def test_connect_uses_the_engine_backend_and_checks_the_database(db, tmp_path, monkeypatch):
+    backend = ConnectingBackend(db)
+    monkeypatch.setitem(backends.BACKENDS, "sqlserver", backend)
+    config = _config(tmp_path, ["DemoShop"])
+
+    connected = backends.connect(config)
+
+    assert connected is db
+    assert backend.connected_with is config
+    assert backend_for(connected) is backend
+
+
+def test_connect_refuses_a_database_that_is_not_allowed(db, tmp_path, monkeypatch):
+    monkeypatch.setitem(backends.BACKENDS, "sqlserver", ConnectingBackend(db))
+    with pytest.raises(SafetyError, match=r"not in \[safety\]\.allowed_databases"):
+        backends.connect(_config(tmp_path, ["OtherDb"]))
+
+
+def test_backend_named_refuses_unknown_engines():
+    assert backends.backend_named("sqlserver") is SQL_SERVER
+    with pytest.raises(ConfigError, match="Unknown"):
+        backends.backend_named("oracle")

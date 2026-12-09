@@ -14,6 +14,10 @@ from pathlib import Path
 
 DEFAULT_CONFIG_NAME = "sprocguard.toml"
 
+# Database engines sprocguard can talk to. PostgreSQL is planned (see the design issue #25).
+SUPPORTED_ENGINES = ("sqlserver",)
+PLANNED_ENGINES = {"postgresql": "0.5.0", "postgres": "0.5.0"}
+
 
 class ConfigError(Exception):
     """Raised when the configuration is missing or invalid."""
@@ -21,6 +25,9 @@ class ConfigError(Exception):
 
 @dataclass
 class ConnectionConfig:
+    # Database engine. Only "sqlserver" for now; it is the default, so existing
+    # configuration files keep working unchanged.
+    engine: str = "sqlserver"
     # Option A: an ODBC connection string (works with Windows authentication).
     odbc: str | None = None
     # Option B: pymssql parameters (SQL authentication).
@@ -105,6 +112,7 @@ def _apply_environment(connection: ConnectionConfig) -> ConnectionConfig:
         if not port.isdigit():
             raise ConfigError(f"SPROCGUARD_PORT must be a number, got {port!r}.")
         connection = ConnectionConfig(
+            engine=connection.engine,
             server=server,
             port=int(port),
             user=os.environ.get("SPROCGUARD_USER") or connection.user,
@@ -112,6 +120,23 @@ def _apply_environment(connection: ConnectionConfig) -> ConnectionConfig:
             database=os.environ.get("SPROCGUARD_DATABASE") or connection.database,
         )
     return connection
+
+
+def _check_engine(connection: ConnectionConfig) -> None:
+    if not isinstance(connection.engine, str):
+        raise ConfigError('[connection].engine must be a string, for example "sqlserver".')
+    engine = connection.engine.strip().lower()
+    if engine in PLANNED_ENGINES:
+        raise ConfigError(
+            f"[connection].engine = {connection.engine!r}: PostgreSQL support is planned for "
+            f'sprocguard {PLANNED_ENGINES[engine]}. For now only "sqlserver" is supported.'
+        )
+    if engine not in SUPPORTED_ENGINES:
+        raise ConfigError(
+            f"Unknown [connection].engine {connection.engine!r}. "
+            f"Supported: {', '.join(SUPPORTED_ENGINES)}."
+        )
+    connection.engine = engine
 
 
 def load_config(path: str | os.PathLike | None = None) -> Config:
@@ -135,6 +160,7 @@ def load_config(path: str | os.PathLike | None = None) -> Config:
     if os.environ.get("SPROCGUARD_BASELINE_DIR"):
         storage.baseline_dir = os.environ["SPROCGUARD_BASELINE_DIR"]
 
+    _check_engine(connection)
     if not connection.odbc and not connection.server:
         raise ConfigError("Set either [connection].odbc or [connection].server.")
     if not safety.allowed_databases:
@@ -151,6 +177,9 @@ SAMPLE_CONFIG = """\
 # sprocguard configuration. Point it ONLY at a development database.
 
 [connection]
+# Database engine. Only "sqlserver" is supported for now (PostgreSQL is planned).
+# engine = "sqlserver"
+
 # Option A (recommended on Windows): an ODBC connection string.
 # Use "ODBC Driver 17 for SQL Server" if that is the driver installed on your machine.
 odbc = "Driver={ODBC Driver 18 for SQL Server};Server=localhost;Database=DemoShop;Trusted_Connection=yes;TrustServerCertificate=yes"

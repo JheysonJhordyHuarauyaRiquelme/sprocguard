@@ -5,16 +5,17 @@ next, see the design issue), the engine-specific SQL lives behind the
 ``Backend`` protocol. The rest of sprocguard asks the backend instead of writing
 engine SQL itself.
 
-This first step only covers the protective transaction, the server clock, the
-current database and table snapshots. Catalog introspection (``analysis.py``)
-and the call batch move here in later steps.
+So far the backend owns the connection, the protective transaction, the server
+clock, the current database and table snapshots. Catalog introspection
+(``analysis.py``) and the call batch move here in later steps.
 """
 
 from __future__ import annotations
 
 from typing import Any, Protocol
 
-from ..db import Database
+from ..config import Config, ConfigError
+from ..db import Database, SafetyError
 from .sqlserver import SqlServerBackend
 
 
@@ -22,6 +23,10 @@ class Backend(Protocol):
     """What sprocguard needs to know about one database engine."""
 
     name: str
+
+    def connect(self, config: Config) -> Database:
+        """Open a connection with the driver of this engine. No safety checks here."""
+        ...
 
     def quote_name(self, *parts: str) -> str:
         """Return a safely quoted, dot-separated object name."""
@@ -58,6 +63,39 @@ class Backend(Protocol):
 
 SQL_SERVER = SqlServerBackend()
 
+BACKENDS: dict[str, Backend] = {SQL_SERVER.name: SQL_SERVER}
+
+
+def backend_named(engine: str) -> Backend:
+    """The backend for ``[connection].engine``."""
+    try:
+        return BACKENDS[engine]
+    except KeyError:
+        raise ConfigError(
+            f"Unknown [connection].engine {engine!r}. Supported: {', '.join(BACKENDS)}."
+        ) from None
+
+
+def connect(config: Config) -> Database:
+    """Open a connection for ``config`` and check that it points at an allowed database."""
+    backend = backend_named(config.connection.engine)
+    db = backend.connect(config)
+    db.backend = backend  # type: ignore[attr-defined]
+    check_allowed_database(db, config.safety.allowed_databases)
+    return db
+
+
+def check_allowed_database(db: Database, allowed: list[str]) -> str:
+    """Return the current database, or close ``db`` and raise if it is not in ``allowed``."""
+    current = backend_for(db).current_database(db)
+    if current.lower() not in {name.lower() for name in allowed}:
+        db.close()
+        raise SafetyError(
+            f"Connected to database '{current}', which is not in [safety].allowed_databases "
+            f"({', '.join(allowed)}). sprocguard only runs against development databases you list."
+        )
+    return current
+
 
 def backend_for(db: Database) -> Backend:
     """The backend of a connection. Connections that do not say are SQL Server."""
@@ -65,4 +103,13 @@ def backend_for(db: Database) -> Backend:
     return backend
 
 
-__all__ = ["SQL_SERVER", "Backend", "SqlServerBackend", "backend_for"]
+__all__ = [
+    "BACKENDS",
+    "SQL_SERVER",
+    "Backend",
+    "SqlServerBackend",
+    "backend_for",
+    "backend_named",
+    "check_allowed_database",
+    "connect",
+]
