@@ -206,9 +206,7 @@ def test_mcp_capture_cases_captures_folder_and_respects_skip_missing(tmp_path, d
         json.dumps([{"name": "new proc", "params": {}}]), encoding="utf-8"
     )
     with pytest.raises(Exception, match="usp_NotCreatedYet"):
-        asyncio.run(
-            server.call_tool("capture_cases", {"paths": [str(folder)], "overwrite": True})
-        )
+        asyncio.run(server.call_tool("capture_cases", {"paths": [str(folder)], "overwrite": True}))
 
     skipped_call = asyncio.run(
         server.call_tool(
