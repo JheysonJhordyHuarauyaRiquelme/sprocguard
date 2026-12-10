@@ -92,6 +92,21 @@ def build_server(config_path: str | None = None) -> MCPServer:
         compare (useful with dynamic SQL). Refuses to replace an existing baseline unless overwrite=true."""
         return service.capture_baseline(procedure, cases, watch_tables, overwrite, config_path)
 
+    @mcp.tool(annotations=WRITES_FILE)
+    @explain_errors
+    def capture_cases(
+        paths: list[str],
+        overwrite: bool = False,
+        skip_missing: bool = False,
+    ) -> list[dict[str, Any]]:
+        """Capture a baseline for every JSON cases file in `paths` (files or folders) using a
+        single database connection. Each file name identifies the stored procedure:
+        `usp_PlaceOrder.json` maps to `dbo.usp_PlaceOrder`, and `sales.usp_PlaceOrder.json`
+        maps to `sales.usp_PlaceOrder`. Refuses to replace an existing baseline unless
+        `overwrite=true`. With `skip_missing=true`, procedures that do not exist yet in the
+        database are reported as skipped instead of stopping the run."""
+        return service.capture_cases(paths, overwrite, skip_missing, config_path)
+
     @mcp.tool(annotations=READ_ONLY)
     @explain_errors
     def verify_procedure(procedure: str) -> dict[str, Any]:

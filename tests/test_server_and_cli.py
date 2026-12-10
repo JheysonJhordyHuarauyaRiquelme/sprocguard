@@ -1,8 +1,11 @@
 import asyncio
+import json
 
 import pytest
+from conftest import PLACE_ORDER_CASES
 from mcp.server.mcpserver.exceptions import ToolError
 
+from sprocguard import service
 from sprocguard.cli import main
 from sprocguard.config import ConfigError, load_config
 from sprocguard.server import build_server, explain_errors
@@ -16,14 +19,18 @@ def test_mcp_server_exposes_tools_with_annotations():
         "inspect_procedure",
         "suggest_cases",
         "capture_baseline",
+        "capture_cases",
         "verify_procedure",
         "generate_tsqlt_tests",
         "list_baselines",
     }
     assert names["verify_procedure"].annotations.read_only_hint is True
     assert names["capture_baseline"].annotations.read_only_hint is False
+    assert names["capture_cases"].annotations.read_only_hint is False
     schema = names["capture_baseline"].input_schema
     assert set(schema["required"]) == {"procedure", "cases"}
+    cases_schema = names["capture_cases"].input_schema
+    assert set(cases_schema["required"]) == {"paths"}
 
 
 def test_init_and_load_config(tmp_path, monkeypatch, capsys):
@@ -166,3 +173,49 @@ def test_environment_override_keeps_the_engine(tmp_path, monkeypatch):
     path = _config_with_engine(tmp_path, 'engine = "sqlserver"\n')
     monkeypatch.setenv("SPROCGUARD_SERVER", "localhost")
     assert load_config(path).connection.engine == "sqlserver"
+
+
+def test_mcp_capture_cases_captures_folder_and_respects_skip_missing(tmp_path, db, monkeypatch):
+    config_file = tmp_path / "sprocguard.toml"
+    config_file.write_text(
+        '[connection]\nodbc = "fake"\n[safety]\nallowed_databases = ["DemoShop"]\n',
+        encoding="utf-8",
+    )
+    folder = tmp_path / "db-cases"
+    folder.mkdir()
+    (folder / "usp_PlaceOrder.json").write_text(json.dumps(PLACE_ORDER_CASES), encoding="utf-8")
+    (folder / "dbo.usp_GetCustomerOrders.json").write_text(
+        json.dumps([{"name": "VIP orders", "params": {"@CustomerId": 1}}]),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(service, "connect", lambda cfg: db)
+
+    server = build_server(str(config_file))
+    call_result = asyncio.run(server.call_tool("capture_cases", {"paths": [str(folder)]}))
+    results = {r["procedure"]: r for r in call_result.structured_content["result"]}
+    assert set(results) == {"dbo.usp_PlaceOrder", "dbo.usp_GetCustomerOrders"}
+    assert results["dbo.usp_PlaceOrder"]["status"] == "captured"
+    assert results["dbo.usp_GetCustomerOrders"]["status"] == "captured"
+
+    # Existing baselines fail unless overwrite=True.
+    with pytest.raises(Exception, match="already exists"):
+        asyncio.run(server.call_tool("capture_cases", {"paths": [str(folder)]}))
+
+    # Missing procedure fails unless skip_missing=True.
+    (folder / "usp_NotCreatedYet.json").write_text(
+        json.dumps([{"name": "new proc", "params": {}}]), encoding="utf-8"
+    )
+    with pytest.raises(Exception, match="usp_NotCreatedYet"):
+        asyncio.run(
+            server.call_tool("capture_cases", {"paths": [str(folder)], "overwrite": True})
+        )
+
+    skipped_call = asyncio.run(
+        server.call_tool(
+            "capture_cases",
+            {"paths": [str(folder)], "overwrite": True, "skip_missing": True},
+        )
+    )
+    skipped_results = {r["procedure"]: r for r in skipped_call.structured_content["result"]}
+    assert skipped_results["dbo.usp_NotCreatedYet"]["status"] == "skipped"
+    assert skipped_results["dbo.usp_PlaceOrder"]["status"] == "captured"

@@ -150,6 +150,7 @@ sprocguard is also listed in the [MCP Registry](https://registry.modelcontextpro
 | `inspect_procedure` | Parameters, tables read/written, procedures and triggers involved, risks | yes |
 | `suggest_cases` | Real parameter values from related tables plus edge values | yes |
 | `capture_baseline` | Records the current behavior (refuses to overwrite unless asked) | writes a file |
+| `capture_cases` | Captures baselines for every JSON cases file in given paths in one connection | writes a file |
 | `verify_procedure` | Re-runs the cases and lists every difference | yes |
 | `generate_tsqlt_tests` | Turns a baseline into tSQLt tests | writes a file |
 | `list_baselines` | Lists captured baselines | yes |
