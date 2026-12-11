@@ -32,7 +32,8 @@ class ConnectionConfig:
     odbc: str | None = None
     # Option B: pymssql parameters (SQL authentication).
     server: str | None = None
-    port: int = 1433
+    # None means the engine's default port (1433 for SQL Server, 5432 for PostgreSQL).
+    port: int | None = None
     user: str | None = None
     password_env: str = "SPROCGUARD_PASSWORD"
     database: str | None = None
@@ -108,13 +109,13 @@ def _apply_environment(connection: ConnectionConfig) -> ConnectionConfig:
     if odbc:
         connection.odbc = odbc
     elif server:
-        port = os.environ.get("SPROCGUARD_PORT", "1433")
-        if not port.isdigit():
+        port = os.environ.get("SPROCGUARD_PORT")
+        if port is not None and not port.isdigit():
             raise ConfigError(f"SPROCGUARD_PORT must be a number, got {port!r}.")
         connection = ConnectionConfig(
             engine=connection.engine,
             server=server,
-            port=int(port),
+            port=int(port) if port is not None else None,
             user=os.environ.get("SPROCGUARD_USER") or connection.user,
             password_env="SPROCGUARD_PASSWORD",
             database=os.environ.get("SPROCGUARD_DATABASE") or connection.database,

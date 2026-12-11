@@ -13,7 +13,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - MCP tool `capture_cases`: captures the baselines for every cases file in the given files or
   folders over one connection, like `sprocguard capture-cases` (#16, thanks @techkayacodes).
 
+- `PostgresBackend`, phase 3 of PostgreSQL support (#25): psycopg 3 connection, the protective
+  transaction (`BEGIN`, `SET LOCAL lock_timeout`, each call under a `SAVEPOINT`, `ROLLBACK`
+  always), catalog introspection, risk rules for PL/pgSQL, and calls to procedures (`CALL`, with
+  `OUT`/`INOUT` values as outputs) and functions (`SELECT * FROM`). Overloads are resolved by
+  signature. Install it with `pip install "sprocguard[postgres]"`. `[connection].engine =
+  "postgresql"` stays closed until phase 4 runs it against a real PostgreSQL in CI.
+- Edge values for PostgreSQL parameter types in `suggest_cases`.
+
 ### Changed
+- `[connection].port` is now optional and defaults to the engine's port (1433 or 5432).
 - Opening the connection and the allowed-database check moved to the database backend
   (`SqlServerBackend.connect()`, `backends.connect()`), phase 1 of PostgreSQL support (#25).
   SQL Server behavior is unchanged; `sprocguard.db.connect()` still works.

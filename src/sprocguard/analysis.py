@@ -427,6 +427,16 @@ _EDGE_VALUES: dict[str, list[Any]] = {
     "date": ["1900-01-01", "9999-12-31"],
     "datetime": ["1900-01-01T00:00:00"],
     "datetime2": ["0001-01-01T00:00:00"],
+    # PostgreSQL names, as format_type() spells them.
+    "integer": [0, -1],
+    "boolean": [0, 1],
+    "real": [0.0, -1.0],
+    "double precision": [0.0, -1.0],
+    "text": ["", "ñandú"],
+    "character varying": ["", "ñandú"],
+    "character": [""],
+    "timestamp without time zone": ["0001-01-01T00:00:00"],
+    "timestamp with time zone": ["0001-01-01T00:00:00+00:00"],
 }
 
 
