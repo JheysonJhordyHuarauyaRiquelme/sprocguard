@@ -16,7 +16,7 @@ import re
 from typing import TYPE_CHECKING, Any
 
 from ..config import Config, ConfigError
-from ..db import Database, DriverDatabase, SafetyError
+from ..db import Database, DriverDatabase, ResultSet, SafetyError
 
 if TYPE_CHECKING:
     from ..analysis import ProcedureInfo
@@ -181,7 +181,7 @@ class SqlServerBackend:
             )
         raw = pymssql.connect(
             server=conn_cfg.server or "",
-            port=str(conn_cfg.port),
+            port=str(conn_cfg.port or 1433),
             user=conn_cfg.user,
             password=password,
             database=conn_cfg.database or "",  # "" means the login's default database
@@ -413,3 +413,9 @@ class SqlServerBackend:
         ]
         lines.append("SELECT " + ", ".join(select) + ";")
         return "\n".join(lines), values
+
+    def run_call(
+        self, db: Database, sql: str, values: list[Any], return_column: str
+    ) -> list[ResultSet]:
+        """Run the batch from ``build_call``; its last result set is the return value row."""
+        return db.execute(sql, values)

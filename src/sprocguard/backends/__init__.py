@@ -16,7 +16,8 @@ import re
 from typing import TYPE_CHECKING, Any, Protocol
 
 from ..config import Config, ConfigError
-from ..db import Database, SafetyError
+from ..db import Database, ResultSet, SafetyError
+from .postgres import PostgresBackend
 from .sqlserver import SqlServerBackend
 
 if TYPE_CHECKING:
@@ -100,10 +101,21 @@ class Backend(Protocol):
         self, info: ProcedureInfo, params: dict[str, Any], return_column: str
     ) -> tuple[str, list[Any]]: ...
 
+    def run_call(
+        self, db: Database, sql: str, values: list[Any], return_column: str
+    ) -> list[ResultSet]:
+        """Run the call from ``build_call`` inside the protective transaction.
+
+        The last result set holds the return value (column ``return_column``) and the
+        OUTPUT parameters. A database error from the routine itself is raised as is.
+        """
+        ...
+
 
 SQL_SERVER = SqlServerBackend()
+POSTGRES = PostgresBackend()
 
-BACKENDS: dict[str, Backend] = {SQL_SERVER.name: SQL_SERVER}
+BACKENDS: dict[str, Backend] = {SQL_SERVER.name: SQL_SERVER, POSTGRES.name: POSTGRES}
 
 
 def backend_named(engine: str) -> Backend:
@@ -145,8 +157,10 @@ def backend_for(db: Database) -> Backend:
 
 __all__ = [
     "BACKENDS",
+    "POSTGRES",
     "SQL_SERVER",
     "Backend",
+    "PostgresBackend",
     "SqlServerBackend",
     "backend_for",
     "backend_named",

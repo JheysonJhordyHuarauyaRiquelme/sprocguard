@@ -120,7 +120,7 @@ def run_case(
         error = None
         sets: list[ResultSet] = []
         try:
-            sets = db.execute(batch, values)
+            sets = backend.run_call(db, batch, values, RETURN_COLUMN)
         except Exception as exc:  # the procedure's own error is part of its behavior
             if not _is_db_error(db, exc):
                 raise
