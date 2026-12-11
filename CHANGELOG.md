@@ -10,6 +10,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Optional `[connection].engine` setting (default `"sqlserver"`, so existing configuration files
   keep working). `"postgresql"` is recognized and refused with a clear message until PostgreSQL
   support lands in 0.5.0 (#25).
+- MCP tool `capture_cases`: captures the baselines for every cases file in the given files or
+  folders over one connection, like `sprocguard capture-cases` (#16, thanks @techkayacodes).
 
 ### Changed
 - Opening the connection and the allowed-database check moved to the database backend
