@@ -8,6 +8,7 @@
 [![GitHub Marketplace](https://img.shields.io/badge/Marketplace-sprocguard%20verify-blue?logo=github)](https://github.com/marketplace/actions/sprocguard-verify)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/blob/main/LICENSE)
 [![Python 3.11+](https://img.shields.io/pypi/pyversions/sprocguard.svg)](https://pypi.org/project/sprocguard/)
+[![sprocguard MCP server](https://glama.ai/mcp/servers/JheysonJhordyHuarauyaRiquelme/sprocguard/badges/score.svg)](https://glama.ai/mcp/servers/JheysonJhordyHuarauyaRiquelme/sprocguard)
 
 **A safety net for SQL Server stored procedures.**
 Capture what a procedure does *today*, let a human or an AI agent change it, and get a clear
@@ -127,6 +128,9 @@ tsqlt_dir = ".sprocguard/tsqlt"
 
 sprocguard ships an MCP server and an [Agent Skill](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/blob/main/skills/sprocguard/SKILL.md) that teaches
 agents the workflow: *inspect → design cases → capture → change → verify*.
+
+It is also listed on [Glama](https://glama.ai/mcp/servers/JheysonJhordyHuarauyaRiquelme/sprocguard), where you can
+browse its tools and their quality score before installing it.
 
 **Claude Code** (plugin with the MCP server and the skill):
 
@@ -359,6 +363,8 @@ Contributions are welcome, in English or Spanish. See [CONTRIBUTING.md](https://
 to set up the project, run the checks and open a pull request, and the
 [changelog](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/blob/main/CHANGELOG.md) for what changed in each version.
 Security problems: please report them privately as described in [SECURITY.md](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/blob/main/SECURITY.md).
+
+If sprocguard caught a change for you, a ⭐ on the repository helps other people find it.
 
 The unit tests use an in-memory imitation of SQL Server (`tests/fakedb.py`), so they run
 anywhere. The integration workflow runs the demo in `examples/` against a real SQL Server

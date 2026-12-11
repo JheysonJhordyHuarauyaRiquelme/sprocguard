@@ -11,6 +11,7 @@ y obtén un reporte claro de cada comportamiento que cambió, antes de que llegu
 [![Integration](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/actions/workflows/integration.yml/badge.svg)](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/actions/workflows/integration.yml)
 [![GitHub Marketplace](https://img.shields.io/badge/Marketplace-sprocguard%20verify-blue?logo=github)](https://github.com/marketplace/actions/sprocguard-verify)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![sprocguard MCP server](https://glama.ai/mcp/servers/JheysonJhordyHuarauyaRiquelme/sprocguard/badges/score.svg)](https://glama.ai/mcp/servers/JheysonJhordyHuarauyaRiquelme/sprocguard)
 
 ## Tres formas de usarlo
 
@@ -146,6 +147,9 @@ de configuración. La action reemplaza la conexión por la del servidor temporal
 sprocguard incluye un servidor MCP y una [skill](skills/sprocguard/SKILL.md) que le enseña al
 agente el flujo: *inspeccionar → diseñar casos → capturar → modificar → verificar*.
 
+También está en [Glama](https://glama.ai/mcp/servers/JheysonJhordyHuarauyaRiquelme/sprocguard), donde puedes ver
+sus herramientas y su puntaje de calidad antes de instalarlo.
+
 **Claude Code** (plugin con el servidor MCP y la skill):
 
 ```text
@@ -215,6 +219,8 @@ Las contribuciones son bienvenidas, en español o en inglés. En [CONTRIBUTING.m
 está cómo preparar el proyecto, correr las verificaciones y abrir un pull request. Los cambios de
 cada versión están en el [CHANGELOG.md](CHANGELOG.md). Si encuentras un problema de seguridad,
 repórtalo en privado como indica [SECURITY.md](SECURITY.md).
+
+Si sprocguard detectó un cambio por ti, una ⭐ en el repositorio ayuda a que más personas lo encuentren.
 
 ## Licencia
 
