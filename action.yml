@@ -1,5 +1,5 @@
 name: sprocguard verify
-description: Fail a pull request when a SQL Server or PostgreSQL stored procedure behaves differently than on the base branch or its baseline.
+description: Fail a pull request when a SQL Server or PostgreSQL stored procedure changes behavior from its baseline or base branch.
 author: Jheyson Huarauya Riquelme
 branding:
   icon: shield
