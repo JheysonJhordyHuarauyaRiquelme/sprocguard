@@ -6,6 +6,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- `sprocguard tsqlt` and the MCP tool `generate_tsqlt_tests` stop early on PostgreSQL with a clear
+  message (tSQLt is a SQL Server framework; use `sprocguard verify` there) instead of generating
+  T-SQL for a PostgreSQL routine (#44).
+
 ## [0.5.0] - 2026-12-17
 
 PostgreSQL support (preview), designed in #25.

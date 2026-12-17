@@ -236,3 +236,15 @@ def test_list_filters_baselines_by_watched_table(cli, capsys):
 
     assert main(["--json", "list", "--table", "dbo.NoSuchTable"]) == 0
     assert json.loads(capsys.readouterr().out) == []
+
+
+def test_tsqlt_refuses_postgresql_with_a_clear_message(cli, db, capsys):
+    from sprocguard.backends import POSTGRES
+
+    tsqlt_dir = cli.parent / ".sprocguard" / "tsqlt"
+    db.backend = POSTGRES
+    assert main(["tsqlt", "usp_GetCustomerOrders"]) == 1
+    err = capsys.readouterr().err
+    assert "tSQLt export is only available for SQL Server" in err
+    assert "sprocguard verify" in err
+    assert not tsqlt_dir.exists()

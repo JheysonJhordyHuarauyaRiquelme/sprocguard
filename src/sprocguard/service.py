@@ -8,7 +8,8 @@ from contextlib import contextmanager
 from typing import Any
 
 from . import analysis, capture, tsqlt
-from .backends import connect
+from .backends import backend_for, connect
+from .capture import CaptureError
 from .cases import collect_case_files, load_cases, procedure_for
 from .config import Config, load_config
 from .db import Database
@@ -105,8 +106,17 @@ def verify(procedure: str, config_path: str | None = None) -> dict[str, Any]:
         return capture.verify(db, config, procedure)
 
 
+TSQLT_SQL_SERVER_ONLY = (
+    "tSQLt export is only available for SQL Server. "
+    "On PostgreSQL, use sprocguard verify against the baseline."
+)
+
+
 def generate_tsqlt(procedure: str, config_path: str | None = None) -> dict[str, Any]:
     with session(config_path) as (config, db):
+        # tSQLt is a SQL Server framework: stop before generating T-SQL for another engine.
+        if backend_for(db).name != "sqlserver":
+            raise CaptureError(TSQLT_SQL_SERVER_ONLY)
         info = analysis.inspect_procedure(db, procedure)
         baseline = capture.load_baseline(config, info)
         result = tsqlt.write_tests(config, info, baseline)
