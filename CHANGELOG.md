@@ -6,41 +6,40 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-17
+
+PostgreSQL support (preview), designed in #25.
+
 ### Added
-- Optional `[connection].engine` setting (default `"sqlserver"`, so existing configuration files
-  keep working). `"postgresql"` is recognized and refused with a clear message until PostgreSQL
-  support lands in 0.5.0 (#25).
+- PostgreSQL 14+ as a second engine: set `[connection].engine = "postgresql"` (or `"postgres"`)
+  and install `pip install "sprocguard[postgres]"`. The CLI, the MCP server and the GitHub Action
+  work with procedures (`CALL`, with `OUT`/`INOUT` values as outputs) and functions
+  (`SELECT * FROM`); overloads are resolved by signature. Each call runs under a `SAVEPOINT`
+  inside a transaction that is always rolled back, with `SET LOCAL lock_timeout`. Catalog
+  introspection, risk rules for PL/pgSQL and edge values for PostgreSQL types in
+  `suggest_cases` are included. An ODBC string is refused on PostgreSQL with a clear message.
+- GitHub Action: new `engine` input (defaults to `[connection].engine`) and `postgres-image`
+  input (default `postgres:17`). With PostgreSQL it starts the server in Docker, runs the setup
+  scripts with `psql` and recreates the database between the base branch and the pull request
+  in `mode: base-branch`. `SPROCGUARD_ENGINE` replaces the engine from the configuration file.
+- PostgreSQL demo: cases for both routines, a "harmless refactor" in
+  `examples/postgres/regression.sql` and `examples/postgres/sprocguard.postgres.toml`.
 - MCP tool `capture_cases`: captures the baselines for every cases file in the given files or
   folders over one connection, like `sprocguard capture-cases` (#16, thanks @techkayacodes).
-
-- `PostgresBackend`, phase 3 of PostgreSQL support (#25): psycopg 3 connection, the protective
-  transaction (`BEGIN`, `SET LOCAL lock_timeout`, each call under a `SAVEPOINT`, `ROLLBACK`
-  always), catalog introspection, risk rules for PL/pgSQL, and calls to procedures (`CALL`, with
-  `OUT`/`INOUT` values as outputs) and functions (`SELECT * FROM`). Overloads are resolved by
-  signature. Install it with `pip install "sprocguard[postgres]"`. `[connection].engine =
-  "postgresql"` stays closed until phase 4 runs it against a real PostgreSQL in CI.
-- Edge values for PostgreSQL parameter types in `suggest_cases`.
-- `[connection].engine = "postgresql"` (or `"postgres"`) is now accepted: the CLI and the MCP
-  server work with PostgreSQL 14+ as a preview, phase 4 of PostgreSQL support (#25). An ODBC
-  string is refused on PostgreSQL with a clear message.
-- PostgreSQL demo files: cases for both routines, a "harmless refactor" in
-  `examples/postgres/regression.sql` and a sample `examples/postgres/sprocguard.postgres.toml`.
-- The GitHub Action runs on PostgreSQL: new `engine` input (defaults to `[connection].engine`)
-  and `postgres-image` input (default `postgres:17`). It starts PostgreSQL in Docker, runs the
-  setup scripts with `psql` and recreates the database between the base branch and the pull
-  request in `mode: base-branch`. `SPROCGUARD_ENGINE` replaces the engine from the
-  configuration file (#25).
-- The integration workflow runs the PostgreSQL demo against a real PostgreSQL 17: capture,
-  verify, check that nothing was committed, then catch the refactor.
+- The integration workflow runs the PostgreSQL demo against a real PostgreSQL 17, directly and
+  through the action.
+- `glama.json` for the Glama listing.
 
 ### Changed
 - `[connection].port` is now optional and defaults to the engine's port (1433 or 5432).
-- Opening the connection and the allowed-database check moved to the database backend
-  (`SqlServerBackend.connect()`, `backends.connect()`), phase 1 of PostgreSQL support (#25).
-  SQL Server behavior is unchanged; `sprocguard.db.connect()` still works.
-- Catalog introspection (procedures, parameters, references, triggers, first result set, sample
-  values), the static risk rules and the batch that calls the procedure moved to the database
-  backend, phase 2 of PostgreSQL support (#25). No SQL statement changed.
+- The connection, catalog introspection, risk rules and the call batch live in the database
+  backend (`backends` package). SQL Server behavior and every SQL Server statement are
+  unchanged; `sprocguard.db.connect()` still works.
+
+### Known limitations on PostgreSQL
+- `capture-cases` (and the action's `mode: base-branch`) adds `dbo.` to bare file names; name
+  the files `public.usp_x.json` for now (#43).
+- tSQLt export is SQL Server only (#44).
 
 ## [0.4.0] - 2026-12-09
 
@@ -128,7 +127,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - MCP server with six tools, an Agent Skill and a Claude Code plugin.
 - Every run happens inside a transaction that is always rolled back.
 
-[Unreleased]: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/compare/v0.2.0...v0.3.0

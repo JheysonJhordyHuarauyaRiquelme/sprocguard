@@ -5,12 +5,12 @@ build-backend = "hatchling.build"
 [project]
 name = "sprocguard"
 dynamic = ["version"]
-description = "A safety net for SQL Server stored procedures: capture what a procedure does today, then verify an AI agent (or a human) didn't change it by accident."
+description = "A safety net for SQL Server and PostgreSQL stored procedures: capture what a procedure does today, then verify an AI agent (or a human) didn't change it by accident."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 authors = [{ name = "Jheyson Huarauya Riquelme" }]
-keywords = ["sql-server", "t-sql", "stored-procedures", "tsqlt", "mcp", "ai-agents", "characterization-tests", "golden-master"]
+keywords = ["sql-server", "postgresql", "t-sql", "stored-procedures", "tsqlt", "mcp", "ai-agents", "characterization-tests", "golden-master"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",

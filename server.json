@@ -2,19 +2,19 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.JheysonJhordyHuarauyaRiquelme/sprocguard",
   "title": "sprocguard",
-  "description": "Safety net for SQL Server stored procedures: capture their behavior and verify changes.",
+  "description": "Safety net for SQL Server and PostgreSQL stored procedures: capture behavior, verify changes.",
   "repository": {
     "url": "https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard",
     "source": "github"
   },
   "websiteUrl": "https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "sprocguard",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "transport": {
         "type": "stdio"
       },
@@ -40,7 +40,7 @@
         },
         {
           "name": "SPROCGUARD_PASSWORD",
-          "description": "SQL login password, only when the config uses user/password_env",
+          "description": "Database password, only when the config uses user/password_env",
           "isRequired": false,
           "isSecret": true,
           "format": "string"

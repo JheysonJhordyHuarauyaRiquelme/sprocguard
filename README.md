@@ -10,7 +10,7 @@
 [![Python 3.11+](https://img.shields.io/pypi/pyversions/sprocguard.svg)](https://pypi.org/project/sprocguard/)
 [![sprocguard MCP server](https://glama.ai/mcp/servers/JheysonJhordyHuarauyaRiquelme/sprocguard/badges/score.svg)](https://glama.ai/mcp/servers/JheysonJhordyHuarauyaRiquelme/sprocguard)
 
-**A safety net for SQL Server stored procedures.**
+**A safety net for SQL Server and PostgreSQL stored procedures.**
 Capture what a procedure does *today*, let a human or an AI agent change it, and get a clear
 report of every behavior that changed — before it reaches production.
 
@@ -257,7 +257,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: JheysonJhordyHuarauyaRiquelme/sprocguard@v0.4.0
+      - uses: JheysonJhordyHuarauyaRiquelme/sprocguard@v0.5.0
         with:
           mode: base-branch
           cases: db/cases
@@ -278,7 +278,7 @@ compared on the data they build.
 
 ```yaml
       - uses: actions/checkout@v7
-      - uses: JheysonJhordyHuarauyaRiquelme/sprocguard@v0.4.0
+      - uses: JheysonJhordyHuarauyaRiquelme/sprocguard@v0.5.0
         with:
           setup-scripts: |
             db/schema.sql
@@ -398,7 +398,7 @@ odbc = "Driver={ODBC Driver 18 for SQL Server};Server=localhost;Database=DemoSho
 - [ ] tSQLt export with `FakeTable` for procedures that modify data
 - [ ] Table-valued parameters
 - [ ] `sprocguard impact <table>`: verify every procedure that uses a table you are changing
-- [ ] PostgreSQL support: CLI, MCP and GitHub Action in preview, release in 0.5.0 (see [#25](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/25))
+- [x] PostgreSQL support (preview, from 0.5.0; see [#25](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/25))
 - [x] Publish to PyPI and the MCP Registry
 - [x] GitHub Action that verifies procedures on every pull request
 - [x] List the GitHub Action on the GitHub Marketplace
