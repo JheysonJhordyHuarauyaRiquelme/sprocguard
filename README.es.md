@@ -143,10 +143,7 @@ sprocguard verify usp_placeorder    # detecta el cambio de redondeo (código de 
 La GitHub Action levanta PostgreSQL en vez de SQL Server cuando el motor es `postgresql` (desde
 tu archivo de configuración o con `engine: postgresql`); tus scripts de setup corren con `psql`.
 
-Todavía no en PostgreSQL: la exportación a tSQLt (es un framework de SQL Server) y
-`capture-cases` con nombres de archivo sin esquema (agrega `dbo.`, y eso también afecta al
-`mode: base-branch` de la Action; por ahora nombra los archivos `public.usp_x.json`, ver [#43](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/43)).
-El avance está en
+Todavía no en PostgreSQL: la exportación a tSQLt (es un framework de SQL Server). El avance está en
 [#25](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/25).
 
 ## Verificar en cada pull request (GitHub Action)
@@ -178,7 +175,8 @@ Copia [el workflow completo](examples/workflows/sprocguard.yml) en la carpeta
 ```
 
 `db/cases` tiene un archivo por procedure con su nombre (`usp_PlaceOrder.json` es
-`dbo.usp_PlaceOrder`), en el mismo formato que `sprocguard capture --cases`. Los procedures que
+`dbo.usp_PlaceOrder`; en PostgreSQL un nombre sin esquema se usa tal cual y se busca en el
+`search_path`), en el mismo formato que `sprocguard capture --cases`. Los procedures que
 todavía no existen en la rama base se omiten. Tus scripts deben crear siempre los mismos datos
 de prueba, porque los dos lados se comparan sobre los datos que construyen.
 

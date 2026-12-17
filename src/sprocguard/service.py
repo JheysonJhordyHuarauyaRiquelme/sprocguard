@@ -63,15 +63,18 @@ def capture_cases(
 ) -> list[dict[str, Any]]:
     """Capture a baseline for every cases file in ``paths`` (files or folders).
 
-    The procedure comes from the file name (``usp_PlaceOrder.json`` is ``dbo.usp_PlaceOrder``).
+    The procedure comes from the file name (``usp_PlaceOrder.json`` is ``dbo.usp_PlaceOrder``
+    on SQL Server and ``usp_PlaceOrder`` on PostgreSQL).
     With ``skip_missing``, procedures that do not exist yet are reported as skipped instead
     of stopping the run, which is what a pull request that adds a procedure needs.
     """
     files = collect_case_files(paths)
     results: list[dict[str, Any]] = []
     with session(config_path) as (config, db):
+        # PostgreSQL has no dbo schema: a bare file name is resolved through the search_path.
+        default_schema = None if config.connection.engine == "postgresql" else "dbo"
         for path in files:
-            procedure = procedure_for(path)
+            procedure = procedure_for(path, default_schema)
             cases = load_cases(path)
             try:
                 result = capture.capture_baseline(db, config, procedure, cases, None, overwrite)

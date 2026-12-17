@@ -222,9 +222,7 @@ sprocguard verify usp_placeorder    # catches the rounding change (exit code 2)
 The GitHub Action starts PostgreSQL instead of SQL Server when the engine is `postgresql`
 (from your configuration file, or `engine: postgresql`); your setup scripts run with `psql`.
 
-Not yet on PostgreSQL: tSQLt export (a SQL Server framework), and `capture-cases` with bare
-file names (it adds `dbo.`, which also affects the action's `mode: base-branch`; name the files
-`public.usp_x.json` for now, see [#43](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/43)). Progress is tracked in
+Not yet on PostgreSQL: tSQLt export (a SQL Server framework). Progress is tracked in
 [#25](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/25).
 
 ## Verify on every pull request (GitHub Action)
@@ -268,7 +266,8 @@ jobs:
 ```
 
 `db/cases` holds one file per procedure, named after it (`usp_PlaceOrder.json` is
-`dbo.usp_PlaceOrder`, `sales.usp_Refund.json` is `sales.usp_Refund`), in the same format as
+`dbo.usp_PlaceOrder`, `sales.usp_Refund.json` is `sales.usp_Refund`; on PostgreSQL a bare name
+stays as it is and is found through the `search_path`), in the same format as
 `sprocguard capture --cases`. Procedures that do not exist on the base branch yet are skipped.
 If the pull request moves or renames the scripts, set `base-setup-scripts` to the paths on the
 base branch. Your scripts must create the same test data every time, because both sides are

@@ -26,10 +26,17 @@ def load_cases(path: str | Path) -> Any:
         ) from None
 
 
-def procedure_for(path: str | Path) -> str:
-    """Name of the procedure a cases file belongs to: ``usp_X.json`` -> ``dbo.usp_X``."""
+def procedure_for(path: str | Path, default_schema: str | None = "dbo") -> str:
+    """Name of the procedure a cases file belongs to: ``usp_X.json`` -> ``dbo.usp_X``.
+
+    A name that already has a schema (``sales.usp_X.json``) is used as it is. With
+    ``default_schema=None`` a bare name is not qualified either: PostgreSQL has no ``dbo``
+    schema and resolves a bare name through the ``search_path``.
+    """
     stem = Path(path).stem
-    return stem if "." in stem else f"dbo.{stem}"
+    if "." in stem or default_schema is None:
+        return stem
+    return f"{default_schema}.{stem}"
 
 
 def collect_case_files(paths: list[str]) -> list[Path]:

@@ -6,6 +6,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- `capture-cases` no longer adds `dbo.` to a bare cases file name on PostgreSQL, which has no `dbo`
+  schema: `usp_X.json` is `usp_X` there and is found through the `search_path` (#43). SQL Server
+  is unchanged (`dbo.usp_X`), and `sales.usp_X.json` is `sales.usp_X` on both engines.
+
 ## [0.5.0] - 2026-12-17
 
 PostgreSQL support (preview), designed in #25.
