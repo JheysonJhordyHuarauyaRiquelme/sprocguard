@@ -70,6 +70,8 @@ class Backend(Protocol):
     """(code, severity, regex, message) checked against the routine text."""
     own_header: re.Pattern[str]
     """Matches the routine's own CREATE header, which is not DDL the routine runs."""
+    branch_pattern: re.Pattern[str]
+    """Decision points for the suggested case count: each match of its ``kw`` group is one."""
 
     def strip_comments_and_strings(self, sql: str) -> str: ...
 

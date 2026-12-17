@@ -144,3 +144,55 @@ def test_table_valued_parameter_blocks(db):
     assert risk.severity == "block"
     assert risk.evidence == ["@ProductId"]
     assert info.blocked
+
+
+PLPGSQL_BODY = """CREATE OR REPLACE FUNCTION public.place_order(p_customer integer, p_items integer[])
+ RETURNS integer
+ LANGUAGE plpgsql
+AS $function$
+DECLARE
+    v_item integer;
+    v_total integer := 0;
+BEGIN
+    -- IF this comment were counted the number would be wrong
+    /* WHILE LOOP CASE RAISE EXCEPTION */
+    IF p_customer IS NULL THEN
+        RAISE EXCEPTION 'customer is required';
+    ELSIF p_customer < 0 THEN
+        RAISE NOTICE 'negative id %', p_customer;
+    END IF;
+    FOREACH v_item IN ARRAY p_items LOOP
+        v_total := v_total + CASE WHEN v_item > 10 THEN 2 ELSE 1 END;
+    END LOOP;
+    WHILE v_total > 100 LOOP
+        v_total := v_total - 1;
+    END LOOP;
+    PERFORM $q$ IF ELSIF LOOP RAISE EXCEPTION $q$;
+    RETURN v_total;
+EXCEPTION WHEN unique_violation THEN
+    RETURN -1;
+END;
+$function$
+"""
+
+
+def test_count_branches_plpgsql():
+    from sprocguard.backends import POSTGRES
+
+    # IF, RAISE EXCEPTION, ELSIF, FOREACH ... LOOP, CASE, WHILE ... LOOP, EXCEPTION WHEN.
+    # END IF / END LOOP, RAISE NOTICE, comments and the dollar-quoted literal do not count,
+    # and each loop counts once (on its LOOP keyword).
+    assert count_branches(PLPGSQL_BODY, POSTGRES) == 7
+
+
+def test_count_branches_plpgsql_elseif_alias_and_bare_loop():
+    from sprocguard.backends import POSTGRES
+
+    body = "BEGIN IF a THEN NULL; ELSEIF b THEN NULL; END IF; LOOP EXIT; END LOOP; END"
+    assert count_branches(body, POSTGRES) == 3
+
+
+def test_count_branches_defaults_to_sql_server():
+    from sprocguard.backends import SQL_SERVER
+
+    assert count_branches(PLACE_ORDER_SQL) == count_branches(PLACE_ORDER_SQL, SQL_SERVER) == 3

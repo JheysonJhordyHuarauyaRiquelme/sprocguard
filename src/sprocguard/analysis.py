@@ -170,10 +170,10 @@ def analyze_risks(definition: str, backend: Backend = SQL_SERVER) -> list[Risk]:
     return risks
 
 
-def count_branches(definition: str) -> int:
+def count_branches(definition: str, backend: Backend = SQL_SERVER) -> int:
     """Rough number of decision points, used to suggest how many cases to capture."""
-    text = strip_comments_and_strings(definition)
-    return len(re.findall(r"\b(IF|CASE|WHILE|THROW|RAISERROR)\b", text, flags=re.IGNORECASE))
+    text = backend.strip_comments_and_strings(definition)
+    return sum(1 for m in backend.branch_pattern.finditer(text) if m.group("kw"))
 
 
 _WRITE_TARGET = re.compile(
@@ -400,7 +400,7 @@ def inspect_procedure(db: Database, name: str) -> ProcedureInfo:
         triggers=sorted(set(triggers)),
         first_result_set=first,
         risks=risks,
-        suggested_case_count=min(12, 2 + count_branches(definition)),
+        suggested_case_count=min(12, 2 + count_branches(definition, backend)),
         notes=notes,
     )
 

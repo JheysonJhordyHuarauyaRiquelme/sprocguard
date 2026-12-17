@@ -107,6 +107,16 @@ RISK_RULES: list[tuple[str, str, str, str]] = [
 
 OWN_HEADER = re.compile(r"^\s*CREATE\s+(OR\s+REPLACE\s+)?(PROCEDURE|FUNCTION)\b", re.IGNORECASE)
 
+# Decision points in PL/pgSQL for the suggested case count; each ``kw`` match is one branch.
+# ``END IF`` / ``END LOOP`` / ``END CASE`` close a block and are matched first so they do not count.
+# Every loop (``LOOP``, ``WHILE ... LOOP``, ``FOR ... LOOP``, ``FOREACH ... LOOP``) has exactly one
+# ``LOOP`` keyword, so loops are counted there and not twice. ``ELSEIF`` is an alias of ``ELSIF``.
+BRANCH_PATTERN = re.compile(
+    r"\bEND\s+(?:IF|LOOP|CASE)\b"
+    r"|\b(?P<kw>ELSE?IF|IF|CASE|LOOP|RAISE\s+EXCEPTION|EXCEPTION\s+WHEN)\b",
+    re.IGNORECASE,
+)
+
 _IS_PROCEDURE = re.compile(r"^\s*CREATE\s+(OR\s+REPLACE\s+)?PROCEDURE\b", re.IGNORECASE)
 
 # Tables a routine reads: names after FROM or JOIN (PostgreSQL has no catalog view
@@ -227,6 +237,7 @@ class PostgresBackend:
 
     risk_rules = RISK_RULES
     own_header = OWN_HEADER
+    branch_pattern = BRANCH_PATTERN
 
     def strip_comments_and_strings(self, sql: str) -> str:
         from ..analysis import strip_comments_and_strings_pg

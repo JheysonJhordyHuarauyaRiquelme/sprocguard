@@ -328,6 +328,7 @@ def test_inspect_a_procedure_through_the_catalog():
     assert info.writes == ["public.orders", "public.products"]
     assert info.reads == []  # products is read and written: it counts as written
     assert info.first_result_set is None
+    assert info.suggested_case_count == 4  # 2 + IF and RAISE EXCEPTION; END IF does not count
 
 
 def test_function_out_and_table_parameters_are_results_not_inputs():

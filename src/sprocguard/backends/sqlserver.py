@@ -150,6 +150,9 @@ RISK_RULES: list[tuple[str, str, str, str]] = [
 
 OWN_HEADER = re.compile(r"^\s*(CREATE|ALTER)\s+(OR\s+ALTER\s+)?PROC(EDURE)?\b", re.IGNORECASE)
 
+# Decision points for the suggested case count; each ``kw`` match is one branch.
+BRANCH_PATTERN = re.compile(r"\b(?P<kw>IF|CASE|WHILE|THROW|RAISERROR)\b", re.IGNORECASE)
+
 
 class SqlServerBackend:
     name = "sqlserver"
@@ -259,6 +262,7 @@ class SqlServerBackend:
 
     risk_rules = RISK_RULES
     own_header = OWN_HEADER
+    branch_pattern = BRANCH_PATTERN
 
     def strip_comments_and_strings(self, sql: str) -> str:
         return strip_comments_and_strings(sql)
