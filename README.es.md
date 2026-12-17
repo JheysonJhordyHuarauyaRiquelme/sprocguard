@@ -102,6 +102,48 @@ Con `sprocguard verify --only-failures`, cada procedure que pasa queda en una so
 y de los que cambiaron solo se muestran los casos que fallan, con sus diferencias. La salida
 JSON y los reportes Markdown no cambian.
 
+## PostgreSQL (vista previa)
+
+La CLI y el servidor MCP también funcionan con PostgreSQL 14 o superior. Instala el driver y
+cambia el motor en `sprocguard.toml`:
+
+```bash
+pip install "sprocguard[postgres]"
+```
+
+```toml
+[connection]
+engine = "postgresql"
+server = "localhost"
+port = 5432                    # opcional, 5432 por defecto
+user = "postgres"
+password_env = "SPROCGUARD_PASSWORD"
+database = "demoshop"
+
+[safety]
+allowed_databases = ["demoshop"]
+```
+
+Funciona con procedimientos (`CALL`) y funciones (`SELECT * FROM`). En los archivos de casos
+los parámetros llevan `@` delante, igual que en SQL Server (`"@customer_id": 1`), y los valores
+`INOUT`/`OUT` se registran como salidas. Cada llamada corre bajo un savepoint dentro de una
+transacción que siempre se revierte.
+
+Pruébalo con la demo de `examples/postgres/`:
+
+```bash
+psql -h localhost -U postgres -d demoshop -f examples/postgres/demo.sql
+export SPROCGUARD_CONFIG=examples/postgres/sprocguard.postgres.toml SPROCGUARD_PASSWORD=postgres
+sprocguard capture usp_placeorder --cases examples/postgres/cases/usp_placeorder.json
+psql -h localhost -U postgres -d demoshop -f examples/postgres/regression.sql
+sprocguard verify usp_placeorder    # detecta el cambio de redondeo (código de salida 2)
+```
+
+Todavía no en PostgreSQL: la GitHub Action (levanta SQL Server), la exportación a tSQLt (es un
+framework de SQL Server) y `capture-cases` con nombres de archivo sin esquema (agrega `dbo.`;
+por ahora nombra los archivos `public.usp_x.json`). El avance está en
+[#25](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/25).
+
 ## Verificar en cada pull request (GitHub Action)
 
 Este repositorio también es una GitHub Action, publicada en el
@@ -203,7 +245,7 @@ se ejecuta en las bases que listas, a propósito. Si es una base de desarrollo, 
 - [ ] Exportación a tSQLt con `FakeTable` para procedures que modifican datos
 - [ ] Parámetros con valores de tabla (table-valued parameters)
 - [ ] `sprocguard impact <tabla>`: verificar todos los procedures que usan una tabla que vas a cambiar
-- [ ] Soporte para PostgreSQL (en progreso, ver [#25](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/25))
+- [ ] Soporte para PostgreSQL: CLI y MCP en vista previa, la GitHub Action después (ver [#25](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/25))
 - [x] Publicación en PyPI y en el MCP Registry
 - [x] GitHub Action que verifica los procedures en cada pull request
 - [x] Publicación de la Action en el GitHub Marketplace

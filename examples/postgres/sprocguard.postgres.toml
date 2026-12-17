@@ -1,0 +1,21 @@
+# Configuration for the PostgreSQL demo database (examples/postgres/demo.sql).
+# Point it ONLY at a development database. The password is read from the
+# environment variable named in password_env.
+
+[connection]
+engine = "postgresql"
+server = "localhost"
+port = 5432
+user = "postgres"
+password_env = "SPROCGUARD_PASSWORD"
+database = "demoshop"
+
+[safety]
+allowed_databases = ["demoshop"]
+max_rows_per_table = 5000
+allow_external_side_effects = false
+lock_timeout_seconds = 10
+
+[storage]
+baseline_dir = ".sprocguard/baselines"
+tsqlt_dir = ".sprocguard/tsqlt"

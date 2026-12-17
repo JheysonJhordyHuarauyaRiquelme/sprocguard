@@ -114,3 +114,74 @@ jobs:
             exit 1
           fi
           grep -q "VIP customer gets 10% off" "$REPORT"
+
+  # The same check against a real PostgreSQL, with the port of the demo database.
+  postgresql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: demoshop
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      SPROCGUARD_CONFIG: examples/postgres/sprocguard.postgres.toml
+      SPROCGUARD_PASSWORD: postgres
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: demoshop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install ".[postgres]"
+
+      - name: Build the demo database
+        run: psql -v ON_ERROR_STOP=1 -q -f examples/postgres/demo.sql
+
+      - name: Capture baselines
+        run: |
+          sprocguard capture usp_getcustomerorders --cases examples/postgres/cases/usp_getcustomerorders.json
+          sprocguard capture usp_placeorder --cases examples/postgres/cases/usp_placeorder.json
+
+      - name: Unchanged routines pass
+        run: sprocguard verify
+
+      - name: Nothing was committed
+        run: |
+          orders=$(psql -tAc "SELECT count(*) FROM orders")
+          stock=$(psql -tAc "SELECT stock FROM products WHERE product_id = 11")
+          if [ "$orders" != "2" ] || [ "$stock" != "2" ]; then
+            echo "::error::sprocguard left changes behind (orders=$orders, stock of product 11=$stock)."
+            exit 1
+          fi
+
+      - name: Deploy the "harmless refactor"
+        run: psql -v ON_ERROR_STOP=1 -q -f examples/postgres/regression.sql
+
+      - name: sprocguard catches the refactor
+        run: |
+          set +e
+          sprocguard verify --markdown-report "$RUNNER_TEMP/regression.md"
+          code=$?
+          set -e
+          {
+            echo "## Expected failure: the refactor in examples/postgres/regression.sql"
+            cat "$RUNNER_TEMP/regression.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" -ne 2 ]; then
+            echo "::error::Expected exit code 2 (behavior changed), got $code."
+            exit 1
+          fi
+          grep -q "VIP customer gets 10% off" "$RUNNER_TEMP/regression.md"

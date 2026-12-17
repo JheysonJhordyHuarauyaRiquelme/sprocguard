@@ -20,6 +20,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
   signature. Install it with `pip install "sprocguard[postgres]"`. `[connection].engine =
   "postgresql"` stays closed until phase 4 runs it against a real PostgreSQL in CI.
 - Edge values for PostgreSQL parameter types in `suggest_cases`.
+- `[connection].engine = "postgresql"` (or `"postgres"`) is now accepted: the CLI and the MCP
+  server work with PostgreSQL 14+ as a preview, phase 4 of PostgreSQL support (#25). An ODBC
+  string is refused on PostgreSQL with a clear message.
+- PostgreSQL demo files: cases for both routines, a "harmless refactor" in
+  `examples/postgres/regression.sql` and a sample `examples/postgres/sprocguard.postgres.toml`.
+- The integration workflow runs the PostgreSQL demo against a real PostgreSQL 17: capture,
+  verify, check that nothing was committed, then catch the refactor.
 
 ### Changed
 - `[connection].port` is now optional and defaults to the engine's port (1433 or 5432).

@@ -156,10 +156,22 @@ def test_engine_defaults_to_sql_server(tmp_path, engine_line):
     assert config.connection.engine == "sqlserver"
 
 
-@pytest.mark.parametrize("engine", ["postgresql", "postgres"])
-def test_postgresql_engine_is_not_available_yet(tmp_path, engine):
-    path = _config_with_engine(tmp_path, f'engine = "{engine}"\n')
-    with pytest.raises(ConfigError, match=r"PostgreSQL support is planned for sprocguard 0\.5\.0"):
+@pytest.mark.parametrize("engine", ["postgresql", "postgres", "PostgreSQL"])
+def test_postgresql_engine(tmp_path, engine):
+    path = tmp_path / "sprocguard.toml"
+    path.write_text(
+        f'[connection]\nengine = "{engine}"\nserver = "localhost"\nuser = "postgres"\n'
+        'database = "demoshop"\n[safety]\nallowed_databases = ["demoshop"]\n',
+        encoding="utf-8",
+    )
+    connection = load_config(path).connection
+    assert connection.engine == "postgresql"
+    assert connection.port is None
+
+
+def test_postgresql_refuses_an_odbc_string(tmp_path):
+    path = _config_with_engine(tmp_path, 'engine = "postgresql"\n')
+    with pytest.raises(ConfigError, match=r"\[connection\]\.odbc is for SQL Server"):
         load_config(path)
 
 

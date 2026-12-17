@@ -1,0 +1,7 @@
+[
+  { "name": "regular customer buys 2 coffees", "params": { "@customer_id": 2, "@product_id": 10, "@quantity": 2 } },
+  { "name": "VIP customer gets 10% off",       "params": { "@customer_id": 1, "@product_id": 10, "@quantity": 3 } },
+  { "name": "VIP discount with odd cents",     "params": { "@customer_id": 1, "@product_id": 10, "@quantity": 7 } },
+  { "name": "buys exactly the last units",     "params": { "@customer_id": 2, "@product_id": 11, "@quantity": 2 } },
+  { "name": "insufficient stock raises error", "params": { "@customer_id": 2, "@product_id": 11, "@quantity": 5 } }
+]

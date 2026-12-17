@@ -178,6 +178,48 @@ Use `sprocguard verify --only-failures` to keep passing procedures to one `PASS`
 and show only failing cases with their differences for changed procedures. JSON output
 and Markdown reports are unaffected.
 
+## PostgreSQL (preview)
+
+The CLI and the MCP server also work with PostgreSQL 14 or later. Install the driver and set
+the engine in `sprocguard.toml`:
+
+```bash
+pip install "sprocguard[postgres]"
+```
+
+```toml
+[connection]
+engine = "postgresql"
+server = "localhost"
+port = 5432                    # optional, 5432 is the default
+user = "postgres"
+password_env = "SPROCGUARD_PASSWORD"
+database = "demoshop"
+
+[safety]
+allowed_databases = ["demoshop"]
+```
+
+Procedures (`CALL`) and functions (`SELECT * FROM`) are both supported. Parameter names in
+cases files take an `@` in front, like on SQL Server (`"@customer_id": 1`), and `INOUT`/`OUT`
+values are recorded as outputs. Each call runs under a savepoint inside a transaction that is
+always rolled back.
+
+Try it with the demo in `examples/postgres/`:
+
+```bash
+psql -h localhost -U postgres -d demoshop -f examples/postgres/demo.sql
+export SPROCGUARD_CONFIG=examples/postgres/sprocguard.postgres.toml SPROCGUARD_PASSWORD=postgres
+sprocguard capture usp_placeorder --cases examples/postgres/cases/usp_placeorder.json
+psql -h localhost -U postgres -d demoshop -f examples/postgres/regression.sql
+sprocguard verify usp_placeorder    # catches the rounding change (exit code 2)
+```
+
+Not yet on PostgreSQL: the GitHub Action (it starts SQL Server), tSQLt export (a SQL Server
+framework), and `capture-cases` with bare file names (it adds `dbo.`; name the files
+`public.usp_x.json` for now). Progress is tracked in
+[#25](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/25).
+
 ## Verify on every pull request (GitHub Action)
 
 This repository is also a GitHub Action, listed on the
@@ -347,7 +389,7 @@ odbc = "Driver={ODBC Driver 18 for SQL Server};Server=localhost;Database=DemoSho
 - [ ] tSQLt export with `FakeTable` for procedures that modify data
 - [ ] Table-valued parameters
 - [ ] `sprocguard impact <table>`: verify every procedure that uses a table you are changing
-- [ ] PostgreSQL support (in progress, see [#25](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/25))
+- [ ] PostgreSQL support: CLI and MCP in preview, GitHub Action next (see [#25](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/25))
 - [x] Publish to PyPI and the MCP Registry
 - [x] GitHub Action that verifies procedures on every pull request
 - [x] List the GitHub Action on the GitHub Marketplace
@@ -361,8 +403,8 @@ to set up the project, run the checks and open a pull request, and the
 Security problems: please report them privately as described in [SECURITY.md](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/blob/main/SECURITY.md).
 
 The unit tests use an in-memory imitation of SQL Server (`tests/fakedb.py`), so they run
-anywhere. The integration workflow runs the demo in `examples/` against a real SQL Server
-on every change.
+anywhere. The integration workflow runs the demos in `examples/` against a real SQL Server
+and a real PostgreSQL on every change.
 
 ## License
 

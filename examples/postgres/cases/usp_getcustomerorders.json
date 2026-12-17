@@ -1,0 +1,5 @@
+[
+  { "name": "customer with orders",      "params": { "@customer_id": 1 } },
+  { "name": "customer without orders",   "params": { "@customer_id": 2 } },
+  { "name": "unknown customer -> error", "params": { "@customer_id": 99 } }
+]
