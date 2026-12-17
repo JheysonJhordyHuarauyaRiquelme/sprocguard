@@ -229,3 +229,14 @@ def test_mcp_capture_cases_captures_folder_and_respects_skip_missing(tmp_path, d
     skipped_results = {r["procedure"]: r for r in skipped_call.structured_content["result"]}
     assert skipped_results["dbo.usp_NotCreatedYet"]["status"] == "skipped"
     assert skipped_results["dbo.usp_PlaceOrder"]["status"] == "captured"
+
+
+def test_environment_can_switch_the_engine(tmp_path, monkeypatch):
+    path = _config_with_engine(tmp_path, "")
+    monkeypatch.setenv("SPROCGUARD_ENGINE", "postgres")
+    monkeypatch.setenv("SPROCGUARD_SERVER", "localhost")
+    monkeypatch.setenv("SPROCGUARD_PORT", "5432")
+    connection = load_config(path).connection
+    assert connection.engine == "postgresql"
+    assert connection.odbc is None
+    assert connection.port == 5432

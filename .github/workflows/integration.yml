@@ -185,3 +185,49 @@ jobs:
             exit 1
           fi
           grep -q "VIP customer gets 10% off" "$RUNNER_TEMP/regression.md"
+
+  # The repository's own action with engine postgresql: it starts PostgreSQL instead of SQL Server.
+  action-postgresql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Start PostgreSQL and build the demo database
+        uses: ./
+        with:
+          engine: postgresql
+          config: examples/postgres/sprocguard.postgres.toml
+          setup-scripts: examples/postgres/demo.sql
+          verify: "false"
+
+      - name: Capture baselines
+        run: |
+          sprocguard capture usp_getcustomerorders --cases examples/postgres/cases/usp_getcustomerorders.json
+          sprocguard capture usp_placeorder --cases examples/postgres/cases/usp_placeorder.json
+
+      - name: Unchanged routines pass
+        uses: ./
+        with:
+          config: examples/postgres/sprocguard.postgres.toml
+          start-sql-server: "false"
+
+      - name: The "harmless refactor" is reported
+        id: sprocguard
+        uses: ./
+        with:
+          config: examples/postgres/sprocguard.postgres.toml
+          start-sql-server: "false"
+          setup-scripts: examples/postgres/regression.sql
+          fail-on-change: "false"
+
+      - name: Check the outputs
+        env:
+          PASSED: ${{ steps.sprocguard.outputs.passed }}
+          REPORT: ${{ steps.sprocguard.outputs.report }}
+        run: |
+          if [ "$PASSED" != "false" ]; then
+            echo "::error::Expected the refactor in examples/postgres/regression.sql to be reported (passed=$PASSED)."
+            exit 1
+          fi
+          grep -q "VIP customer gets 10% off" "$REPORT"

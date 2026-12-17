@@ -100,8 +100,12 @@ def _apply_environment(connection: ConnectionConfig) -> ConnectionConfig:
     throwaway server: ``SPROCGUARD_ODBC`` replaces it with an ODBC string, and
     ``SPROCGUARD_SERVER`` (with ``SPROCGUARD_PORT``, ``SPROCGUARD_USER`` and
     ``SPROCGUARD_DATABASE``) replaces it with a pymssql connection whose password
-    is read from ``SPROCGUARD_PASSWORD``. The [safety] rules still apply.
+    is read from ``SPROCGUARD_PASSWORD``. ``SPROCGUARD_ENGINE`` replaces the engine.
+    The [safety] rules still apply.
     """
+    engine = os.environ.get("SPROCGUARD_ENGINE")
+    if engine:
+        connection.engine = engine
     odbc = os.environ.get("SPROCGUARD_ODBC")
     server = os.environ.get("SPROCGUARD_SERVER")
     if odbc and server:

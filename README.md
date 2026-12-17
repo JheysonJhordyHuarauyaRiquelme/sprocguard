@@ -215,9 +215,12 @@ psql -h localhost -U postgres -d demoshop -f examples/postgres/regression.sql
 sprocguard verify usp_placeorder    # catches the rounding change (exit code 2)
 ```
 
-Not yet on PostgreSQL: the GitHub Action (it starts SQL Server), tSQLt export (a SQL Server
-framework), and `capture-cases` with bare file names (it adds `dbo.`; name the files
-`public.usp_x.json` for now). Progress is tracked in
+The GitHub Action starts PostgreSQL instead of SQL Server when the engine is `postgresql`
+(from your configuration file, or `engine: postgresql`); your setup scripts run with `psql`.
+
+Not yet on PostgreSQL: tSQLt export (a SQL Server framework), and `capture-cases` with bare
+file names (it adds `dbo.`, which also affects the action's `mode: base-branch`; name the files
+`public.usp_x.json` for now, see [#43](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/43)). Progress is tracked in
 [#25](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/25).
 
 ## Verify on every pull request (GitHub Action)
@@ -300,12 +303,14 @@ To set it up:
 | `base-setup-scripts` | `setup-scripts` | Scripts that build the database on the base branch (`base-branch`) |
 | `fail-on-change` | `true` | Set to `false` to only report changes in the job summary |
 | `config` | `sprocguard.toml` | Configuration file in your repository |
-| `setup-scripts` | | Scripts that build the database, one per line; globs allowed |
+| `engine` | `[connection].engine` | `sqlserver` or `postgresql` |
+| `setup-scripts` | | Scripts that build the database, one per line; globs allowed (`sqlcmd` or `psql`) |
 | `procedures` | every baseline | Procedures to verify, separated by spaces or new lines |
 | `database` | first of `allowed_databases` | Database to create and verify |
 | `verify` | `true` | Set to `false` to only prepare the server for your own `sprocguard` steps |
-| `start-sql-server` | `true` | Set to `false` to reuse the server started by an earlier step |
+| `start-sql-server` | `true` | Start the database server; set to `false` to reuse the one started by an earlier step |
 | `sql-server-image` | `mcr.microsoft.com/mssql/server:2022-latest` | SQL Server image |
+| `postgres-image` | `postgres:17` | PostgreSQL image |
 
 Outputs: `passed` (`true` or `false`) and `report` (path to the Markdown report). The action
 needs a Linux runner with Docker, such as `ubuntu-latest`. It connects with pymssql; if a
@@ -389,7 +394,7 @@ odbc = "Driver={ODBC Driver 18 for SQL Server};Server=localhost;Database=DemoSho
 - [ ] tSQLt export with `FakeTable` for procedures that modify data
 - [ ] Table-valued parameters
 - [ ] `sprocguard impact <table>`: verify every procedure that uses a table you are changing
-- [ ] PostgreSQL support: CLI and MCP in preview, GitHub Action next (see [#25](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/25))
+- [ ] PostgreSQL support: CLI, MCP and GitHub Action in preview, release in 0.5.0 (see [#25](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/25))
 - [x] Publish to PyPI and the MCP Registry
 - [x] GitHub Action that verifies procedures on every pull request
 - [x] List the GitHub Action on the GitHub Marketplace

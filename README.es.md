@@ -139,9 +139,13 @@ psql -h localhost -U postgres -d demoshop -f examples/postgres/regression.sql
 sprocguard verify usp_placeorder    # detecta el cambio de redondeo (código de salida 2)
 ```
 
-Todavía no en PostgreSQL: la GitHub Action (levanta SQL Server), la exportación a tSQLt (es un
-framework de SQL Server) y `capture-cases` con nombres de archivo sin esquema (agrega `dbo.`;
-por ahora nombra los archivos `public.usp_x.json`). El avance está en
+La GitHub Action levanta PostgreSQL en vez de SQL Server cuando el motor es `postgresql` (desde
+tu archivo de configuración o con `engine: postgresql`); tus scripts de setup corren con `psql`.
+
+Todavía no en PostgreSQL: la exportación a tSQLt (es un framework de SQL Server) y
+`capture-cases` con nombres de archivo sin esquema (agrega `dbo.`, y eso también afecta al
+`mode: base-branch` de la Action; por ahora nombra los archivos `public.usp_x.json`, ver [#43](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/43)).
+El avance está en
 [#25](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/25).
 
 ## Verificar en cada pull request (GitHub Action)
@@ -245,7 +249,7 @@ se ejecuta en las bases que listas, a propósito. Si es una base de desarrollo, 
 - [ ] Exportación a tSQLt con `FakeTable` para procedures que modifican datos
 - [ ] Parámetros con valores de tabla (table-valued parameters)
 - [ ] `sprocguard impact <tabla>`: verificar todos los procedures que usan una tabla que vas a cambiar
-- [ ] Soporte para PostgreSQL: CLI y MCP en vista previa, la GitHub Action después (ver [#25](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/25))
+- [ ] Soporte para PostgreSQL: CLI, MCP y GitHub Action en vista previa, versión 0.5.0 (ver [#25](https://github.com/JheysonJhordyHuarauyaRiquelme/sprocguard/issues/25))
 - [x] Publicación en PyPI y en el MCP Registry
 - [x] GitHub Action que verifica los procedures en cada pull request
 - [x] Publicación de la Action en el GitHub Marketplace

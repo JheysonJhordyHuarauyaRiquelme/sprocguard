@@ -25,6 +25,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   string is refused on PostgreSQL with a clear message.
 - PostgreSQL demo files: cases for both routines, a "harmless refactor" in
   `examples/postgres/regression.sql` and a sample `examples/postgres/sprocguard.postgres.toml`.
+- The GitHub Action runs on PostgreSQL: new `engine` input (defaults to `[connection].engine`)
+  and `postgres-image` input (default `postgres:17`). It starts PostgreSQL in Docker, runs the
+  setup scripts with `psql` and recreates the database between the base branch and the pull
+  request in `mode: base-branch`. `SPROCGUARD_ENGINE` replaces the engine from the
+  configuration file (#25).
 - The integration workflow runs the PostgreSQL demo against a real PostgreSQL 17: capture,
   verify, check that nothing was committed, then catch the refactor.
 

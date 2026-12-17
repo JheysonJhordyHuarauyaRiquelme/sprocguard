@@ -1,5 +1,5 @@
 name: sprocguard verify
-description: Fail a pull request when a SQL Server stored procedure behaves differently than on the base branch or its baseline.
+description: Fail a pull request when a SQL Server or PostgreSQL stored procedure behaves differently than on the base branch or its baseline.
 author: Jheyson Huarauya Riquelme
 branding:
   icon: shield
@@ -30,8 +30,12 @@ inputs:
     description: Path to your sprocguard.toml. Its [safety] and [storage] settings are used as they are; the connection is replaced by the throwaway server.
     required: false
     default: sprocguard.toml
+  engine:
+    description: Database engine, "sqlserver" or "postgresql". Defaults to [connection].engine in the configuration file (SQL Server if it is not set).
+    required: false
+    default: ""
   setup-scripts:
-    description: T-SQL scripts that build the database (schema, seed data, procedures), one per line, run in order with sqlcmd. Glob patterns such as db/procedures/*.sql are allowed.
+    description: Scripts that build the database (schema, seed data, procedures), one per line, run in order with sqlcmd on SQL Server or psql on PostgreSQL. Glob patterns such as db/procedures/*.sql are allowed.
     required: false
     default: ""
   procedures:
@@ -47,13 +51,17 @@ inputs:
     required: false
     default: "true"
   start-sql-server:
-    description: Start a throwaway SQL Server in Docker. Set to "false" in later steps of the same job to reuse the server started by an earlier step.
+    description: Start a throwaway database server (SQL Server or PostgreSQL) in Docker. Set to "false" in later steps of the same job to reuse the server started by an earlier step.
     required: false
     default: "true"
   sql-server-image:
     description: SQL Server container image.
     required: false
     default: mcr.microsoft.com/mssql/server:2022-latest
+  postgres-image:
+    description: PostgreSQL container image, used when the engine is "postgresql".
+    required: false
+    default: postgres:17
   python-version:
     description: Python version used to run sprocguard.
     required: false
@@ -74,7 +82,7 @@ runs:
       if: runner.os != 'Linux'
       shell: bash
       run: |
-        echo "::error title=sprocguard::This action runs SQL Server in a Linux container. Use a Linux runner such as ubuntu-latest."
+        echo "::error title=sprocguard::This action runs the database in a Linux container. Use a Linux runner such as ubuntu-latest."
         exit 1
 
     - name: Set up Python
@@ -90,7 +98,7 @@ runs:
         venv="$RUNNER_TEMP/sprocguard-venv"
         if [ ! -x "$venv/bin/sprocguard" ]; then
           python -m venv "$venv"
-          "$venv/bin/python" -m pip install --quiet --disable-pip-version-check "${ACTION_PATH}[pymssql]"
+          "$venv/bin/python" -m pip install --quiet --disable-pip-version-check "${ACTION_PATH}[pymssql,postgres]"
         fi
         echo "$venv/bin" >> "$GITHUB_PATH"
         "$venv/bin/sprocguard" --version
@@ -101,9 +109,10 @@ runs:
       env:
         CONFIG: ${{ inputs.config }}
         DATABASE: ${{ inputs.database }}
+        ENGINE: ${{ inputs.engine }}
       run: |
         python_bin="$RUNNER_TEMP/sprocguard-venv/bin/python"
-        database="$("$python_bin" - <<'PY'
+        settings="$("$python_bin" - <<'PY'
         import os, sys, tomllib
         path = os.environ["CONFIG"]
         try:
@@ -116,14 +125,25 @@ runs:
         )
         if not database:
             sys.exit("sprocguard: set the database input or [safety].allowed_databases.")
+        engine = (
+            os.environ.get("ENGINE") or data.get("connection", {}).get("engine") or "sqlserver"
+        )
+        engine = {"postgres": "postgresql"}.get(engine.strip().lower(), engine.strip().lower())
+        if engine not in ("sqlserver", "postgresql"):
+            sys.exit(f"sprocguard: unknown engine {engine!r}. Use sqlserver or postgresql.")
+        print(engine)
         print(database)
         PY
         )"
+        engine="$(sed -n 1p <<< "$settings")"
+        database="$(sed -n 2p <<< "$settings")"
+        echo "engine=$engine" >> "$GITHUB_OUTPUT"
         echo "database=$database" >> "$GITHUB_OUTPUT"
         echo "SPROCGUARD_CONFIG=$CONFIG" >> "$GITHUB_ENV"
+        echo "SPROCGUARD_ENGINE=$engine" >> "$GITHUB_ENV"
 
     - name: Start SQL Server
-      if: inputs.start-sql-server == 'true'
+      if: inputs.start-sql-server == 'true' && steps.settings.outputs.engine == 'sqlserver'
       shell: bash
       env:
         IMAGE: ${{ inputs.sql-server-image }}
@@ -164,8 +184,50 @@ runs:
           echo "SPROCGUARD_PASSWORD=$password"
           echo "SPROCGUARD_DATABASE=$DATABASE"
           echo "SPROCGUARD_SQLCMD=$sqlcmd"
+          echo "SPROCGUARD_CONTAINER=sprocguard-sql"
         } >> "$GITHUB_ENV"
         echo "SQL Server is ready with an empty database [$DATABASE]."
+
+    - name: Start PostgreSQL
+      if: inputs.start-sql-server == 'true' && steps.settings.outputs.engine == 'postgresql'
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.postgres-image }}
+        DATABASE: ${{ steps.settings.outputs.database }}
+      run: |
+        password="Sg-$(openssl rand -hex 16)-A1"
+        echo "::add-mask::$password"
+        docker run --detach --name sprocguard-pg --publish 5432:5432 \
+          --env POSTGRES_PASSWORD="$password" "$IMAGE" > /dev/null
+
+        ready=""
+        for _ in $(seq 1 60); do
+          if docker exec sprocguard-pg pg_isready -U postgres -h localhost > /dev/null 2>&1 &&
+             docker exec sprocguard-pg psql -U postgres -h localhost -tAc "SELECT 1" > /dev/null 2>&1; then
+            ready=1
+            break
+          fi
+          sleep 2
+        done
+        if [ -z "$ready" ]; then
+          docker logs sprocguard-pg | tail -n 40
+          echo "::error title=sprocguard::PostgreSQL did not start within 2 minutes."
+          exit 1
+        fi
+
+        quoted="${DATABASE//\"/\"\"}"
+        docker exec sprocguard-pg psql -U postgres -h localhost -v ON_ERROR_STOP=1 -q \
+          -c "CREATE DATABASE \"$quoted\";"
+
+        {
+          echo "SPROCGUARD_SERVER=localhost"
+          echo "SPROCGUARD_PORT=5432"
+          echo "SPROCGUARD_USER=postgres"
+          echo "SPROCGUARD_PASSWORD=$password"
+          echo "SPROCGUARD_DATABASE=$DATABASE"
+          echo "SPROCGUARD_CONTAINER=sprocguard-pg"
+        } >> "$GITHUB_ENV"
+        echo "PostgreSQL is ready with an empty database \"$DATABASE\"."
 
     - name: Check the inputs
       shell: bash
@@ -182,7 +244,7 @@ runs:
             [ -z "$(echo "$CASES" | xargs)" ] && missing="$missing cases"
             [ -z "$(echo "$SCRIPTS" | xargs)" ] && missing="$missing setup-scripts"
             [ -z "$BASE_REF" ] && missing="$missing base-ref (it is only automatic on pull_request events)"
-            [ -z "${SPROCGUARD_SQLCMD:-}" ] && missing="$missing start-sql-server"
+            [ -z "${SPROCGUARD_CONTAINER:-}" ] && missing="$missing start-sql-server"
             if [ -n "$missing" ]; then
               echo "::error title=sprocguard::mode base-branch needs:$missing"
               exit 1
@@ -257,6 +319,14 @@ runs:
       env:
         DATABASE: ${{ steps.settings.outputs.database }}
       run: |
+        if [ "$SPROCGUARD_ENGINE" = "postgresql" ]; then
+          quoted="${DATABASE//\"/\"\"}"
+          docker exec sprocguard-pg psql -U postgres -h localhost -v ON_ERROR_STOP=1 -q \
+            -c "DROP DATABASE IF EXISTS \"$quoted\" WITH (FORCE);" \
+            -c "CREATE DATABASE \"$quoted\";"
+          echo "Database \"$DATABASE\" recreated for the pull request's scripts."
+          exit 0
+        fi
         quoted="${DATABASE//]/]]}"
         literal="${DATABASE//\'/\'\'}"
         docker exec sprocguard-sql "$SPROCGUARD_SQLCMD" -S localhost -U sa \
